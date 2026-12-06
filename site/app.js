@@ -1,0 +1,243 @@
+{
+const F={'4D3':['4DX 3D','--c4'],'4DX':['4DX','--c4'],'DA':['Dolby Atmos','--cA'],'3DA':['3D Dolby Atmos','--c3'],'3D':['3D','--c3'],'STD':['Standard','--cS'],'MAR':['Marathon','--cM'],'IMAX':['IMAX','--cI'],'IMAX3D':['IMAX 3D','--cI'],'SCX':['ScreenX','--cI']};
+const NF=['4DX','DA','3D','STD'];
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const today=(()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())})();
+const dObj=ds=>{const [y,m,d]=ds.split('-').map(Number);return new Date(y,m-1,d)};
+const wd=ds=>dObj(ds).toLocaleDateString('en-GB',{weekday:'short'});
+const dlab=ds=>{const d=dObj(ds);return wd(ds)+' '+d.getDate()+' '+MON[d.getMonth()]};
+const longDate=ds=>{const d=dObj(ds);return d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear()};
+const norm=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,' ').trim();
+const plural=(n,w)=>n+' '+w+(n===1?'':'s');
+const isDate=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s);
+const isTime=s=>typeof s==='string'&&/^\d\d:\d\d$/.test(s);
+const fmtName=f=>(F[f]||F.STD)[0];
+const fmtVar=f=>(F[f]||F.STD)[1];
+const $=id=>document.getElementById(id);
+
+const CFG=window.POLL_CONFIG||{};
+const configured=!!(CFG.supabaseUrl&&CFG.supabaseKey&&window.supabase);
+const sb=configured?window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey):null;
+
+let uid=null,myName='',editingName=false,M=[],SH={},BYM={},VALID=new Set(),votes=[],reqs=[],reqStatus={},updated='',mine={},cur=null,filt={},dirty=false,saving=false,timer=null,outText='',loaded=false;
+try{myName=localStorage.getItem('poll-name')||''}catch(e){}
+
+/* ---------- movies (from data/poll.json, written by the daily job) ---------- */
+function setMovies(raw){
+ const list=[];
+ for(const b of Array.isArray(raw)?raw:[]){if(!b||typeof b.title!=='string'||typeof b.id!=='string')continue;
+  const shows=(Array.isArray(b.shows)?b.shows:[]).filter(s=>s&&isDate(s.d)&&isTime(s.t)&&s.d>=today).map(s=>({d:s.d,t:s.t,e:isTime(s.e)?s.e:'',f:F[s.f]?s.f:'STD',pv:!!s.pv,v:typeof s.v==='string'?s.v.slice(0,6):'',b:typeof s.b==='string'&&s.b.startsWith('https://s.pathe.nl/')?s.b:''}));
+  const upcoming=!shows.length&&isDate(b.release)&&b.release>=today;
+  if(!shows.length&&!upcoming)continue;
+  list.push({id:b.id,title:b.title.slice(0,120),url:typeof b.url==='string'&&b.url.startsWith('https://www.pathe.nl/')?b.url:'',release:isDate(b.release)?b.release:'',runtime:+b.runtime||0,shows,upcoming})}
+ list.sort((a,b)=>(a.upcoming-b.upcoming)||((a.release||'9999').localeCompare(b.release||'9999'))||a.title.localeCompare(b.title));
+ M=list;SH={};BYM={};VALID=new Set();
+ for(const m of M){BYM[m.id]=[];
+  for(const s of m.shows){const k=m.id+'|'+s.d+'|'+s.t.replace(':','');if(SH[k])continue;const o={...s,k,mid:m.id};SH[k]=o;BYM[m.id].push(o);VALID.add(k)}
+  if(m.upcoming){VALID.add(m.id+'|in');for(const f of NF)VALID.add(m.id+'|fmt|'+f)}}
+ cur=hashId()||(M.some(m=>m.id===cur)?cur:(M[0]&&M[0].id)||null);
+}
+const hashId=()=>{const h=decodeURIComponent(location.hash.slice(1));return M.some(m=>m.id===h)?h:null};
+const clean=p=>{const o={};if(p&&typeof p==='object'&&!Array.isArray(p))for(const [k,v] of Object.entries(p))if(v===1||v===2)o[k]=v;return o};
+const live=p=>{const o={};for(const [k,v] of Object.entries(p))if(VALID.has(k)&&(v===1||(v===2&&SH[k])))o[k]=v;return o};
+const voters=()=>{const list=votes.filter(d=>d.id!==uid).map(d=>({id:d.id,name:d.name,p:live(d.p)}));list.push({id:uid||'me',name:'You',p:live(mine),me:true});return list};
+const nm=v=>v.me?'You':(v.name||'Someone');
+const sLabel=s=>dlab(s.d)+' · '+s.t;
+const fullFmt=s=>fmtName(s.f)+(s.v?' ('+s.v+')':'');
+
+function tally(mid){const T={};
+ for(const v of voters())for(const [k,sc] of Object.entries(v.p)){if(!k.startsWith(mid+'|'))continue;
+  const e=T[k]||(T[k]={score:0,fav:[],can:[]});e.score+=sc;(sc===2?e.fav:e.can).push(nm(v))}
+ return T}
+function ranked(mid){const T=tally(mid);return (BYM[mid]||[]).filter(s=>T[s.k]).map(s=>({s,...T[s.k]})).sort((a,b)=>b.score-a.score||(b.fav.length+b.can.length)-(a.fav.length+a.can.length)||a.s.d.localeCompare(b.s.d)||a.s.t.localeCompare(b.s.t))}
+function setStatus(txt){$('status').lastElementChild.textContent=txt}
+
+/* ---------- rendering ---------- */
+function renderMe(){
+ const el=$('me');
+ if(!configured){el.innerHTML='';return}
+ if(myName&&!editingName){el.className='me';el.innerHTML=`<span>Voting as <strong>${esc(myName)}</strong></span><button class="lnk" type="button" id="nm-edit">Change</button>`;return}
+ el.innerHTML=`<form id="nmf" class="me" autocomplete="off"><label for="nm">Your name</label><input id="nm" maxlength="40" required value="${esc(myName)}" placeholder="So friends know it's you"><button class="btn" type="submit">${myName?'Save':'Start voting'}</button></form>`;
+}
+function renderLeaders(){
+ $('leaders').innerHTML=M.map(m=>{
+  if(m.upcoming){const T=tally(m.id);const n=T[m.id+'|in']?T[m.id+'|in'].can.length:0;
+   return `<button class="ld" data-tab="${esc(m.id)}"><h3>${esc(m.title)}</h3><div class="lt">${n?plural(n,'person')+' in':'Out '+esc(longDate(m.release))}</div><div class="ls">No showtimes yet</div></button>`}
+  const r=ranked(m.id)[0];
+  return `<button class="ld" data-tab="${esc(m.id)}"><h3>${esc(m.title)}</h3>`+(r?`<div class="lt">${esc(sLabel(r.s))}</div><div class="ls">${esc(fullFmt(r.s))} · ${plural(r.score,'point')} from ${plural(r.fav.length+r.can.length,'person')}</div>`:`<div class="lt">No votes yet</div><div class="ls">${plural(BYM[m.id].length,'showing')} to choose from</div>`)+`</button>`}).join('')}
+function renderTabs(){
+ $('tabs').innerHTML=M.map(m=>`<button class="tab" role="tab" id="tab-${esc(m.id)}" data-tab="${esc(m.id)}" aria-selected="${m.id===cur}">${esc(m.title)}</button>`).join('')}
+function ticket(s,T,max){
+ const st=mine[s.k]||0,e=T[s.k],sc=e?e.score:0;
+ const who=e?[...e.fav.map(n=>'★ '+n),...e.can].join(', '):'';
+ const cls=st===2?'fav':st===1?'can':'';
+ const mark=st===2?'★ ':st===1?'✓ ':'';
+ return `<button class="tk ${cls}" data-k="${esc(s.k)}" aria-pressed="${st>0}" title="${esc(who||'No votes yet')}" aria-label="${esc(sLabel(s)+', '+fullFmt(s)+', '+plural(sc,'point')+(st===2?', your favourite':st===1?', you can make it':''))}">
+  <span class="tm">${esc(s.t)}</span><span class="end">${s.e?'to '+esc(s.e):''}</span>
+  <span class="fm" style="--c:var(${fmtVar(s.f)})"><span class="dot"></span>${esc(fullFmt(s))}</span>
+  ${s.pv?'<span class="pv">Preview</span>':''}
+  <span class="cnt">${mark}${sc||''}</span><i class="bar" style="width:${max?Math.round(sc/max*100):0}%"></i></button>`}
+function metaLine(m){const bits=[];if(m.runtime)bits.push(Math.floor(m.runtime/60)+'h'+pad(m.runtime%60));
+ if(m.release)bits.push((m.release>today?'out ':'released ')+longDate(m.release));
+ const by=reqs.filter(r=>reqStatus[r.id]&&reqStatus[r.id].movie===m.id).map(r=>r.user_id===uid?'You':r.name);
+ if(by.length)bits.push('requested by '+[...new Set(by)].join(', '));
+ return bits.join(' · ')}
+function renderPanel(){
+ const p=$('panel');
+ if(!M.length){p.innerHTML=`<p class="empty">${loaded?'No movies in the poll yet. Request one below.':'Loading the schedule…'}</p>`;return}
+ const m=M.find(x=>x.id===cur)||M[0];
+ const head=`<div class="mh"><h2>${esc(m.title)}</h2><span class="meta">${esc(metaLine(m))}${m.url?` · <a href="${esc(m.url)}" target="_blank" rel="noopener">pathe.nl</a>`:''}</span></div>`;
+ if(m.upcoming){const on=!!mine[m.id+'|in'];
+  p.innerHTML=head+`<div class="soon"><h3>No showtimes yet</h3><p>Pathé lists the Dutch release as ${esc(longDate(m.release))} and Zwolle hasn't scheduled it. Say whether you're in and which formats you'd like; showtimes appear here automatically once Pathé publishes them.</p>
+  <div class="btns"><button class="btn ${on?'on':''}" data-k="${esc(m.id)}|in" aria-pressed="${on}">${on?'✓ I’m in':'Count me in'}</button></div>
+  <div><strong>Formats I’d like</strong><div class="chips">${NF.map(f=>{const k=m.id+'|fmt|'+f,a=!!mine[k];return `<button class="chip" data-k="${esc(k)}" aria-pressed="${a}"><span class="dot" style="--c:var(${fmtVar(f)})"></span>${esc(fmtName(f))}</button>`}).join('')}</div></div></div>`;return}
+ const T=tally(m.id),max=Math.max(0,...Object.values(T).map(e=>e.score));
+ const fs=[...new Set(BYM[m.id].map(s=>s.f))],fl=filt[m.id]||'';
+ const chips=fs.length>1?`<div class="chips" aria-label="Filter by format"><button class="chip" data-f="" aria-pressed="${!fl}">All formats</button>${fs.map(f=>`<button class="chip" data-f="${esc(f)}" aria-pressed="${fl===f}"><span class="dot" style="--c:var(${fmtVar(f)})"></span>${esc(fmtName(f))}</button>`).join('')}</div>`:'';
+ const dates=[...new Set(BYM[m.id].map(s=>s.d))];
+ const days=dates.map(d=>{const list=BYM[m.id].filter(s=>s.d===d&&(!fl||s.f===fl));if(!list.length)return'';
+  const dt=dObj(d);return `<div class="day"><div><div class="dd">${dt.getDate()}</div><div class="dw">${esc(wd(d))} ${MON[dt.getMonth()]}</div></div><div class="tks">${list.map(s=>ticket(s,T,max)).join('')}</div></div>`}).join('');
+ p.innerHTML=head+chips+(days||'<p class="empty">No showings in this format.</p>')}
+function renderSide(){
+ const el=$('side'),m=M.find(x=>x.id===cur);
+ if(!m){el.innerHTML='';return}
+ const vs=voters(),people=vs.filter(v=>Object.keys(v.p).some(k=>k.startsWith(m.id+'|')));
+ let html='';
+ if(!m.upcoming){const r=ranked(m.id).slice(0,3);
+  html+=`<div class="box"><h3>Leading showings</h3>${r.length?r.map(x=>`<div class="row"><span class="rn">${esc(sLabel(x.s))}</span><span class="rv">${plural(x.score,'pt')}</span><span class="rs">${esc(fullFmt(x.s))} · ${esc([...x.fav.map(n=>'★ '+n),...x.can].join(', '))}${x.s.b?` · <a href="${esc(x.s.b)}" target="_blank" rel="noopener">Book</a>`:''}</span></div>`).join(''):'<p class="empty">Nobody has picked a showing yet. Yours will be the first.</p>'}</div>`}
+ const fsum={};let tot=0;
+ for(const v of vs)for(const [k,sc] of Object.entries(v.p)){if(!k.startsWith(m.id+'|'))continue;
+  const f=m.upcoming?(k.split('|')[1]==='fmt'?k.split('|')[2]:null):(SH[k]&&SH[k].f);if(!f)continue;fsum[f]=(fsum[f]||0)+sc;tot+=sc}
+ const fr=Object.entries(fsum).sort((a,b)=>b[1]-a[1]);
+ html+=`<div class="box"><h3>Format split</h3>${fr.length?fr.map(([f,n])=>`<div class="row" style="--c:var(${fmtVar(f)})"><span class="rn">${esc(fmtName(f))}</span><span class="rv">${Math.round(n/tot*100)}%</span><div class="meter"><b style="width:${n/tot*100}%"></b></div></div>`).join(''):'<p class="empty">Shows which format the group leans to once votes come in.</p>'}</div>`;
+ html+=`<div class="box"><h3>Who’s voted (${people.length})</h3>${people.length?people.map(v=>{const ks=Object.keys(v.p).filter(k=>k.startsWith(m.id+'|'));
+  const fav=ks.find(k=>v.p[k]===2);const note=m.upcoming?(v.p[m.id+'|in']?'In':'Formats only'):(plural(ks.length,'showing')+(fav?' · ★ '+sLabel(SH[fav]):''));
+  return `<div class="row"><span class="rn">${esc(nm(v))}</span><span class="rs">${esc(note)}</span></div>`}).join(''):'<p class="empty">No one yet.</p>'}</div>`;
+ html+=`<div class="box"><h3>My picks</h3><div class="btns"><button class="btn" id="clear">Clear my picks here</button><button class="btn" id="copy">Copy all my picks</button></div>${outText?`<pre>${esc(outText)}</pre>`:''}</div>`;
+ el.innerHTML=html}
+function renderReqs(){
+ $('rq-upd').textContent=updated?'Last checked against Pathé: '+updated:'';
+ const el=$('rq-list');
+ if(!reqs.length){el.innerHTML='<p class="empty">No requests yet.</p>';return}
+ el.innerHTML=reqs.slice(0,30).map(r=>{const s=reqStatus[r.id]||{};const mv=s.movie&&M.find(m=>m.id===s.movie);
+  const txt=s.state==='added'?(mv?'Added: see the “'+mv.title+'” tab':'Found on Pathé, but no showings or release date yet'):s.state==='notfound'||s.state==='ended'?(typeof s.note==='string'?s.note:'Not found on Pathé yet'):'Waiting for tomorrow morning’s check';
+  const mineR=r.user_id===uid;
+  return `<div class="rq"><b>${esc(r.title)}</b><span class="st ${s.state==='added'&&mv?'ok':''}">${esc(mineR?'You':r.name)} · ${esc(txt)}</span>${mineR?`<button class="x" data-rm="${esc(String(r.id))}" aria-label="Remove request ${esc(r.title)}">Remove</button>`:''}</div>`}).join('')}
+function render(){renderMe();renderLeaders();renderTabs();renderPanel();renderSide();renderReqs()}
+function renderAllButMe(){renderLeaders();renderTabs();renderPanel();renderSide();renderReqs()}
+
+/* ---------- identity: anonymous Supabase user + typed name ---------- */
+async function ensureUser(){
+ if(!sb)throw new Error('offline');
+ if(uid)return uid;
+ const {data:{session}}=await sb.auth.getSession();
+ if(session){uid=session.user.id;return uid}
+ const {data,error}=await sb.auth.signInAnonymously();
+ if(error)throw error;
+ uid=data.user.id;return uid}
+function askName(){editingName=true;renderMe();const el=$('me');el.classList.add('ask');const i=$('nm');if(i){i.focus();i.scrollIntoView({block:'center',behavior:'smooth'})}setStatus('Add your name to vote')}
+
+/* ---------- votes ---------- */
+function toggle(k){
+ if(!VALID.has(k))return;
+ if(!sb){setStatus('Voting isn’t set up yet');return}
+ if(!myName){askName();return}
+ if(!SH[k]){if(mine[k])delete mine[k];else mine[k]=1}
+ else{const mid=SH[k].mid,v=mine[k]||0,nv=(v+1)%3;
+  if(nv===2)for(const x of Object.keys(mine))if(x.startsWith(mid+'|')&&mine[x]===2)mine[x]=1;
+  if(nv)mine[k]=nv;else delete mine[k]}
+ renderAllButMe();queueSave()}
+function queueSave(){dirty=true;setStatus('Saving…');clearTimeout(timer);timer=setTimeout(flush,600)}
+async function flush(){
+ if(saving)return;saving=true;dirty=false;
+ const picks={};for(const [k,v] of Object.entries(mine))if(VALID.has(k))picks[k]=v;
+ try{await ensureUser();
+  const {error}=await sb.from('votes').upsert({id:uid,name:myName,picks});
+  if(error)throw error;setStatus('Saved')}
+ catch(e){console.warn(e);setStatus('Couldn’t save, tap again to retry')}
+ saving=false;if(dirty)flush()}
+function copyPicks(){
+ const lines=[];for(const m of M){const ks=Object.keys(mine).filter(k=>k.startsWith(m.id+'|')&&VALID.has(k));if(!ks.length)continue;
+  if(m.upcoming){const fm=ks.filter(k=>k.includes('|fmt|')).map(k=>fmtName(k.split('|')[2]));lines.push(m.title+': '+(mine[m.id+'|in']?'I’m in':'maybe')+(fm.length?' · formats: '+fm.join(', '):''));continue}
+  const ss=ks.map(k=>SH[k]).sort((a,b)=>(mine[b.k]-mine[a.k])||a.d.localeCompare(b.d)||a.t.localeCompare(b.t));
+  lines.push(m.title+': '+ss.map(s=>(mine[s.k]===2?'★ ':'')+sLabel(s)+' ('+fullFmt(s)+')').join('; '))}
+ outText=lines.length?lines.join('\n'):'No picks yet.';
+ try{navigator.clipboard.writeText(outText).then(()=>{setStatus('Copied your picks');renderSide()},()=>renderSide())}catch(e){renderSide()}}
+
+/* ---------- loading shared data ---------- */
+async function loadVotes(){
+ const {data,error}=await sb.from('votes').select('id,name,picks').limit(1000);
+ if(error)throw error;
+ votes=(data||[]).map(r=>({id:r.id,name:typeof r.name==='string'?r.name.slice(0,40):'',p:clean(r.picks)}));
+ const own=uid&&votes.find(v=>v.id===uid);
+ if(own&&!dirty&&!saving){mine={...own.p};if(own.name&&!myName){myName=own.name;renderMe()}}}
+async function loadReqs(){
+ const {data,error}=await sb.from('requests').select('id,user_id,name,title,url,created_at').order('created_at',{ascending:false}).limit(100);
+ if(error)throw error;
+ reqs=(data||[]).filter(r=>typeof r.title==='string').map(r=>({id:r.id,user_id:r.user_id,name:typeof r.name==='string'?r.name.slice(0,40):'',title:r.title.slice(0,120)}))}
+let reloadT={};
+function reloadSoon(what){clearTimeout(reloadT[what]);reloadT[what]=setTimeout(async()=>{try{await(what==='votes'?loadVotes():loadReqs());renderAllButMe()}catch(e){console.warn(e)}},300)}
+
+/* ---------- events ---------- */
+document.addEventListener('submit',async e=>{
+ if(e.target.id==='nmf'){e.preventDefault();const v=$('nm').value.trim().slice(0,40);if(!v)return;
+  myName=v;editingName=false;try{localStorage.setItem('poll-name',v)}catch(x){}
+  render();setStatus('Hi '+v+'! Tap the showings you can make');
+  if(uid&&votes.some(x=>x.id===uid))queueSave();return}
+ if(e.target.id!=='rqf')return;
+ e.preventDefault();const msg=$('rq-msg');
+ const title=$('rq-title').value.trim(),url=$('rq-url').value.trim();
+ if(!title){msg.textContent='Add a title first.';return}
+ if(url&&!/^https:\/\/(www\.)?pathe\.nl\//.test(url)){msg.textContent='The link should be a pathe.nl film page, or leave it empty.';return}
+ const dup=M.find(m=>norm(m.title)===norm(title));
+ if(dup){msg.textContent='“'+dup.title+'” is already in the poll.';cur=dup.id;location.hash=dup.id;render();return}
+ if(!sb){msg.textContent='Requests aren’t set up yet.';return}
+ if(!myName){msg.textContent='Add your name at the top first.';askName();return}
+ if(reqs.some(r=>r.user_id===uid&&norm(r.title)===norm(title))){msg.textContent='You already requested that one.';return}
+ msg.textContent='Sending…';
+ try{await ensureUser();
+  const {error}=await sb.from('requests').insert({title:title.slice(0,120),url:url.slice(0,300)||null,name:myName});
+  if(error)throw error;
+  msg.textContent='Requested. It will be looked up at Pathé Zwolle tomorrow morning.';e.target.reset();await loadReqs();renderAllButMe()}
+ catch(err){msg.textContent=/10 open requests|full/.test(err&&err.message||'')?err.message+'.':'Couldn’t send the request, try again.'}});
+
+document.addEventListener('click',async e=>{
+ const t=e.target.closest('[data-k],[data-tab],[data-f],[data-rm],#clear,#copy,#nm-edit');if(!t)return;
+ if(t.id==='nm-edit'){editingName=true;renderMe();$('nm').focus();return}
+ if(t.dataset.k){toggle(t.dataset.k);return}
+ if(t.dataset.tab){cur=t.dataset.tab;location.hash=cur;renderAllButMe();if(t.classList.contains('ld'))$('tabs').scrollIntoView({behavior:'smooth',block:'start'});return}
+ if(t.dataset.f!==undefined){filt[cur]=t.dataset.f;renderPanel();return}
+ if(t.dataset.rm){try{const {error}=await sb.from('requests').delete().eq('id',t.dataset.rm);if(error)throw error;await loadReqs();renderAllButMe()}catch(err){$('rq-msg').textContent='Couldn’t remove it, try again.'}return}
+ if(t.id==='clear'){if(!myName){askName();return}for(const k of Object.keys(mine))if(k.startsWith(cur+'|'))delete mine[k];renderAllButMe();queueSave();return}
+ if(t.id==='copy')copyPicks()});
+document.addEventListener('keydown',e=>{if(!e.target.classList||!e.target.classList.contains('tab'))return;
+ const i=M.findIndex(m=>m.id===cur);let j=null;if(e.key==='ArrowRight')j=(i+1)%M.length;if(e.key==='ArrowLeft')j=(i-1+M.length)%M.length;
+ if(j!==null){cur=M[j].id;location.hash=cur;renderAllButMe();$('tab-'+cur).focus()}});
+window.addEventListener('hashchange',()=>{const h=hashId();if(h&&h!==cur){cur=h;renderAllButMe()}});
+
+/* ---------- boot ---------- */
+render();
+(async()=>{
+ try{
+  const stamp=new Date().toISOString().slice(0,13);
+  const r=await fetch('data/poll.json?v='+stamp,{cache:'no-cache'});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const d=await r.json();
+  updated=typeof d.updated==='string'?d.updated:'';
+  reqStatus=d.requests&&typeof d.requests==='object'?d.requests:{};
+  setMovies(d.movies);loaded=true}
+ catch(e){console.warn(e);loaded=true;setStatus('Couldn’t load the schedule')}
+ if(!sb){render();setStatus(configured?'':'Voting isn’t set up yet: showtimes only');return}
+ try{const {data:{session}}=await sb.auth.getSession();if(session)uid=session.user.id}catch(e){}
+ try{await Promise.all([loadVotes(),loadReqs()]);
+  setStatus(myName?'Your picks save as you tap':'Add your name to start voting')}
+ catch(e){console.warn(e);setStatus('Votes can’t be reached right now')}
+ render();
+ sb.channel('poll')
+  .on('postgres_changes',{event:'*',schema:'public',table:'votes'},()=>reloadSoon('votes'))
+  .on('postgres_changes',{event:'*',schema:'public',table:'requests'},()=>reloadSoon('reqs'))
+  .subscribe();
+})();
+}

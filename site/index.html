@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Movie Night Poll</title>
+<meta name="description" content="Pick the showings you can make at Pathé Zwolle and see what the group prefers.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>Movie night at Pathé Zwolle</h1>
+        <p class="lede">Tap every showing you could make. Tap again to make it your favourite (★), a third time to clear it. Everyone's picks add up live.</p>
+      </div>
+      <div class="hr">
+        <div class="me" id="me"></div>
+        <span class="status" id="status" role="status"><i></i><span>Loading movies…</span></span>
+      </div>
+    </div>
+    <div class="leaders" id="leaders"></div>
+  </div>
+</header>
+
+<main class="band">
+  <div class="wrap">
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Movies"></nav>
+    <div class="main">
+      <section id="panel" aria-live="polite"><p class="empty">Loading the schedule…</p></section>
+      <aside id="side"></aside>
+    </div>
+  </div>
+</main>
+
+<section class="band req" id="request">
+  <div class="wrap reqg">
+    <div>
+      <h2>Add a movie that's coming out</h2>
+      <p>Request any film and it's looked up at Pathé Zwolle once a day. It then appears here as a new tab for everyone: with showtimes if Pathé has them, or with "count me in" and format votes until it does.</p>
+      <form id="rqf" autocomplete="off">
+        <label for="rq-title">Movie title<input id="rq-title" name="title" maxlength="120" required placeholder="e.g. Toy Story 5"></label>
+        <label for="rq-url"><b>Pathé link <span>(optional, helps find the right film)</span></b><input id="rq-url" name="url" maxlength="300" inputmode="url" placeholder="https://www.pathe.nl/nl/films/…"></label>
+        <div class="btns"><button class="btn pri" type="submit">Request movie</button></div>
+        <p class="msg" id="rq-msg" role="status"></p>
+      </form>
+    </div>
+    <div>
+      <h3 style="font-size:24px;margin-bottom:6px">Requests</h3>
+      <p class="meta" id="rq-upd" style="margin:0 0 8px"></p>
+      <div id="rq-list"><p class="empty">No requests yet.</p></div>
+    </div>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap">
+    <p>Showtimes come from pathe.nl and are refreshed every morning. Check Pathé before booking, as times can change. This page is a private group poll, not a Pathé site.</p>
+    <p>Everyone with the link sees each voter's name, picks and requests. Your picks are tied to this browser; use the same device to change them later.</p>
+  </div>
+</footer>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
