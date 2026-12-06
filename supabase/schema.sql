@@ -27,6 +27,14 @@ create table if not exists public.requests (
 alter table public.votes enable row level security;
 alter table public.requests enable row level security;
 
+-- Expose the tables to the Data API explicitly (works whether or not the project
+-- grants API access to new tables automatically). The policies below still decide
+-- which rows each visitor may touch.
+grant usage on schema public to anon, authenticated;
+grant select on public.votes, public.requests to anon, authenticated;
+grant insert, update, delete on public.votes to authenticated;
+grant insert, delete on public.requests to authenticated;
+
 drop policy if exists "votes are public" on public.votes;
 drop policy if exists "add own vote" on public.votes;
 drop policy if exists "change own vote" on public.votes;
