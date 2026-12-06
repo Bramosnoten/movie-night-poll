@@ -61,14 +61,19 @@ function renderMe(){
  if(myName&&!editingName){el.className='me';el.innerHTML=`<span>Voting as <strong>${esc(myName)}</strong></span><button class="lnk" type="button" id="nm-edit">Change</button>`;return}
  el.innerHTML=`<form id="nmf" class="me" autocomplete="off"><label for="nm">Your name</label><input id="nm" maxlength="40" required value="${esc(myName)}" placeholder="So friends know it's you"><button class="btn" type="submit">${myName?'Save':'Start voting'}</button></form>`;
 }
-/* picked films (seeded or requested) and films with votes come first, most voters first;
-   the rest of Pathé Zwolle's schedule follows alphabetically */
+/* Front page: films people picked (seeded or requested) or voted for, most voters first, then the
+   POPULAR films Zwolle shows most in the coming week. Everything else is on the "All movies" page. */
+const POPULAR=5;
+const weekEnd=(()=>{const d=new Date(today+'T12:00:00');d.setDate(d.getDate()+7);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())})();
+const thisWeek=m=>m.shows.filter(s=>s.d<weekEnd).length;
 function ordered(){
  const n={};for(const v of voters())for(const k of Object.keys(v.p)){const id=k.split('|')[0];(n[id]||(n[id]=new Set())).add(v.id)}
  const pos=new Map(M.map((m,i)=>[m.id,i]));
- return M.map(m=>({m,n:n[m.id]?n[m.id].size:0})).map(x=>({...x,top:!x.m.auto||x.n>0}))
-  .sort((a,b)=>(b.top-a.top)||(a.top?(b.n-a.n)||(pos.get(a.m.id)-pos.get(b.m.id)):a.m.title.localeCompare(b.m.title)))
-  .map(x=>Object.assign(x.m,{top:x.top}))}
+ const top=M.filter(m=>!m.auto||n[m.id]).sort((a,b)=>((n[b.id]?n[b.id].size:0)-(n[a.id]?n[a.id].size:0))||(pos.get(a.id)-pos.get(b.id)));
+ const pop=M.filter(m=>!top.includes(m)&&thisWeek(m)>0).sort((a,b)=>thisWeek(b)-thisWeek(a)||a.title.localeCompare(b.title)).slice(0,POPULAR);
+ for(const m of M)m.top=top.includes(m);
+ return [...top,...pop]}
+const isAll=()=>location.hash==='#all';
 function renderLeaders(){
  $('leaders').innerHTML=ordered().filter(m=>m.top).map(m=>{
   if(m.upcoming){const T=tally(m.id);const n=T[m.id+'|in']?T[m.id+'|in'].can.length:0;
@@ -76,15 +81,25 @@ function renderLeaders(){
   const r=ranked(m.id)[0];
   return `<button class="ld" data-tab="${esc(m.id)}"><h3>${esc(m.title)}</h3>`+(r?`<div class="lt">${esc(sLabel(r.s))}</div><div class="ls">${esc(fullFmt(r.s))} · ${plural(r.score,'point')} from ${plural(r.fav.length+r.can.length,'person')}</div>`:`<div class="lt">No votes yet</div><div class="ls">${plural(BYM[m.id].length,'showing')} to choose from</div>`)+`</button>`}).join('')}
 function renderTabs(){
- const q=norm($('find').value),all=ordered();
- const list=q?all.filter(m=>norm(m.title).includes(q)):all;
- $('find').placeholder=`Search ${plural(M.length,'movie')} at Pathé Zwolle`;
- $('find-n').textContent=q?(list.length?list.length+(list.length===1?' match':' matches'):`No movie matching “${$('find').value.trim()}” at Pathé Zwolle. Request it below if it's coming out.`):'';
- $('tabs').innerHTML=list.map((m,i)=>`<button class="tab${!q&&i&&!m.top&&list[i-1].top?' sep':''}" role="tab" id="tab-${esc(m.id)}" data-tab="${esc(m.id)}" aria-selected="${m.id===cur}">${esc(m.title)}</button>`).join('')
+ const list=ordered();
+ const cm=M.find(m=>m.id===cur);if(cm&&!list.includes(cm))list.push(cm);  // opened from "All movies": keep its tab while selected
+ $('tabs').innerHTML=list.map((m,i)=>`<button class="tab${i&&!m.top&&list[i-1].top?' sep':''}" role="tab" id="tab-${esc(m.id)}" data-tab="${esc(m.id)}" aria-selected="${m.id===cur}">${esc(m.title)}</button>`).join('');
+ $('all-link').textContent=`All ${M.length} movies →`;
  const sel=tabsEl.querySelector('[aria-selected="true"]');
  if(sel){const l=sel.offsetLeft-tabsEl.offsetLeft,r=l+sel.offsetWidth;
   if(l<tabsEl.scrollLeft)tabsEl.scrollLeft=l-8;else if(r>tabsEl.scrollLeft+tabsEl.clientWidth)tabsEl.scrollLeft=r-tabsEl.clientWidth+8}
  updArrows()}
+function renderAll(){
+ const all=isAll();$('poll-view').hidden=all;$('all-view').hidden=!all;
+ if(!all)return;
+ const q=norm($('find').value);
+ const list=[...M].sort((a,b)=>a.title.localeCompare(b.title)).filter(m=>!q||norm(m.title).includes(q));
+ $('find').placeholder=`Search ${plural(M.length,'movie')}`;
+ $('find-n').textContent=q?(list.length?list.length+(list.length===1?' match':' matches'):`No movie matching “${$('find').value.trim()}” at Pathé Zwolle. If it's coming out, request it below.`):`${plural(M.length,'movie')}, A–Z`;
+ $('all-list').innerHTML=list.map(m=>{
+  const w=thisWeek(m),nx=m.shows[0],fm=[...new Set(m.shows.map(s=>fmtName(s.f)))].slice(0,4).join(' · ');
+  const line=m.upcoming?'Out '+longDate(m.release)+' · no showtimes yet':(w?plural(w,'showing')+' this week':'Next: '+sLabel(nx));
+  return `<button class="mc${m.top?' pk':''}" data-tab="${esc(m.id)}"><h3>${esc(m.title)}</h3><span class="meta">${esc(line)}</span>${fm?`<span class="fm">${esc(fm)}</span>`:''}</button>`}).join('')}
 const tabsEl=$('tabs'),prevB=$('tabs-prev'),nextB=$('tabs-next');
 function updArrows(){
  const over=tabsEl.scrollWidth>tabsEl.clientWidth+2;
@@ -151,8 +166,8 @@ function renderReqs(){
   const txt=s.state==='added'?(mv?'Added: see the “'+mv.title+'” tab':'Found on Pathé, but no showings or release date yet'):s.state==='notfound'||s.state==='ended'?(typeof s.note==='string'?s.note:'Not found on Pathé yet'):(Date.now()-r.at<30*60*1000?'Being looked up on Pathé…':'Waiting for the next check');
   const mineR=r.user_id===uid;
   return `<div class="rq"><b>${esc(r.title)}</b><span class="st ${s.state==='added'&&mv?'ok':''}">${esc(mineR?'You':r.name)} · ${esc(txt)}</span>${mineR?`<button class="x" data-rm="${esc(String(r.id))}" aria-label="Remove request ${esc(r.title)}">Remove</button>`:''}</div>`}).join('')}
-function render(){renderMe();renderLeaders();renderTabs();renderPanel();renderSide();renderReqs()}
-function renderAllButMe(){renderLeaders();renderTabs();renderPanel();renderSide();renderReqs()}
+function render(){renderMe();renderAllButMe()}
+function renderAllButMe(){renderAll();renderLeaders();renderTabs();renderPanel();renderSide();renderReqs()}
 
 /* ---------- identity: anonymous Supabase user + typed name ---------- */
 async function ensureUser(){
@@ -265,7 +280,7 @@ document.addEventListener('click',async e=>{
  const t=e.target.closest('[data-k],[data-tab],[data-f],[data-rm],#clear,#copy,#nm-edit');if(!t)return;
  if(t.id==='nm-edit'){editingName=true;renderMe();$('nm').focus();return}
  if(t.dataset.k){toggle(t.dataset.k);return}
- if(t.dataset.tab){cur=t.dataset.tab;location.hash=cur;renderAllButMe();if(t.classList.contains('ld'))$('tabs').scrollIntoView({behavior:'smooth',block:'start'});return}
+ if(t.dataset.tab){cur=t.dataset.tab;location.hash=cur;renderAllButMe();if(t.classList.contains('ld')||t.classList.contains('mc'))$('tabs').scrollIntoView({behavior:'smooth',block:'start'});return}
  if(t.dataset.f!==undefined){filt[cur]=t.dataset.f;renderPanel();return}
  if(t.dataset.rm){try{const {error}=await sb.from('requests').delete().eq('id',t.dataset.rm);if(error)throw error;await loadReqs();renderAllButMe()}catch(err){$('rq-msg').textContent='Couldn’t remove it, try again.'}return}
  if(t.id==='clear'){if(!myName){askName();return}for(const k of Object.keys(mine))if(k.startsWith(cur+'|'))delete mine[k];renderAllButMe();queueSave();return}
@@ -273,13 +288,14 @@ document.addEventListener('click',async e=>{
 document.addEventListener('keydown',e=>{if(!e.target.classList||!e.target.classList.contains('tab'))return;
  const ids=[...$('tabs').querySelectorAll('.tab')].map(b=>b.dataset.tab),i=ids.indexOf(cur);let j=null;if(e.key==='ArrowRight')j=(i+1)%ids.length;if(e.key==='ArrowLeft')j=(i-1+ids.length)%ids.length;
  if(j!==null){cur=ids[j];location.hash=cur;renderAllButMe();$('tab-'+cur).focus()}});
-$('find').addEventListener('input',()=>{tabsEl.scrollLeft=0;renderTabs()});
+$('find').addEventListener('input',renderAll);
 $('find').addEventListener('keydown',e=>{
- if(e.key==='Escape'){e.target.value='';renderTabs();return}
+ if(e.key==='Escape'){e.target.value='';renderAll();return}
  if(e.key!=='Enter')return;e.preventDefault();
- const first=$('tabs').querySelector('.tab');if(!first)return;
- cur=first.dataset.tab;location.hash=cur;renderAllButMe();$('panel').scrollIntoView({block:'nearest'})});
-window.addEventListener('hashchange',()=>{const h=hashId();if(h&&h!==cur){cur=h;renderAllButMe()}});
+ const first=$('all-list').querySelector('.mc');if(first)first.click()});
+$('all-back').addEventListener('click',()=>{location.hash=cur||''});
+window.addEventListener('hashchange',()=>{const h=hashId();if(h&&h!==cur)cur=h;renderAllButMe();
+ if(isAll()){window.scrollTo({top:$('all-view').getBoundingClientRect().top+scrollY-12});$('find').focus({preventScroll:true})}});
 
 /* ---------- boot ---------- */
 render();

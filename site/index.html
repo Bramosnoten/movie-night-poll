@@ -29,19 +29,29 @@
 
 <main class="band">
   <div class="wrap">
-    <div class="find">
-      <input type="search" id="find" aria-label="Search movies" autocomplete="off" spellcheck="false" placeholder="Search movies">
-      <span class="meta" id="find-n" role="status"></span>
-    </div>
+    <div id="poll-view">
     <div class="tabbar">
       <button class="arr" id="tabs-prev" type="button" aria-label="Scroll movies left" hidden>‹</button>
-      <nav class="tabs" id="tabs" role="tablist" aria-label="Movies"></nav>
+      <nav class="tabs" id="tabs" role="tablist" aria-label="Popular movies"></nav>
       <button class="arr" id="tabs-next" type="button" aria-label="Scroll movies right" hidden>›</button>
+      <a class="allbtn" id="all-link" href="#all">All movies →</a>
     </div>
     <div class="main">
       <section id="panel" aria-live="polite"><p class="empty">Loading the schedule…</p></section>
       <aside id="side"></aside>
     </div>
+    </div>
+    <section id="all-view" hidden aria-labelledby="all-h">
+      <div class="allhead">
+        <h2 id="all-h">All movies at Pathé Zwolle</h2>
+        <button class="lnk" type="button" id="all-back">← Back to the poll</button>
+      </div>
+      <div class="find">
+        <input type="search" id="find" aria-label="Search movies" autocomplete="off" spellcheck="false" placeholder="Search movies">
+        <span class="meta" id="find-n" role="status"></span>
+      </div>
+      <div class="mgrid" id="all-list"></div>
+    </section>
   </div>
 </main>
 
