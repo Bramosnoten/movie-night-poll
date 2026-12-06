@@ -24,7 +24,7 @@ const sb=configured?window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey
 let uid=null,myName='',editingName=false,M=[],SH={},BYM={},VALID=new Set(),votes=[],reqs=[],reqStatus={},updated='',mine={},cur=null,filt={},dirty=false,saving=false,timer=null,outText='',loaded=false;
 try{myName=localStorage.getItem('poll-name')||''}catch(e){}
 
-/* ---------- movies (from data/poll.json, written by the daily job) ---------- */
+/* ---------- movies (from data/poll.json, written by the organiser's PC) ---------- */
 function setMovies(raw){
  const list=[];
  for(const b of Array.isArray(raw)?raw:[]){if(!b||typeof b.title!=='string'||typeof b.id!=='string')continue;
@@ -132,7 +132,7 @@ function renderSide(){
  html+=`<div class="box"><h3>My picks</h3><div class="btns"><button class="btn" id="clear">Clear my picks here</button><button class="btn" id="copy">Copy all my picks</button></div>${outText?`<pre>${esc(outText)}</pre>`:''}</div>`;
  el.innerHTML=html}
 function renderReqs(){
- $('rq-upd').textContent=updated?'Last checked against Pathé: '+updated:'';
+ $('rq-upd').textContent=updated?'Showtimes up to date as of '+updated:'';
  const el=$('rq-list');
  if(!reqs.length){el.innerHTML='<p class="empty">No requests yet.</p>';return}
  el.innerHTML=reqs.slice(0,30).map(r=>{const s=reqStatus[r.id]||{};const mv=s.movie&&M.find(m=>m.id===s.movie);

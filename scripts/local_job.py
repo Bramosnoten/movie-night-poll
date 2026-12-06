@@ -1,10 +1,12 @@
 """Runs on your own PC (Pathé blocks cloud servers, but not home connections).
 
-Started by Windows Task Scheduler: every minute and at log-on (request check), and
-daily at 07:00 with --daily (that task may wake the PC from sleep). Each start it:
-  - does the full Pathé refresh once per day (first run after 07:00), and
-  - otherwise only checks Supabase for new movie requests, and refreshes if there are any.
-When site/data/poll.json changes it commits and pushes it; GitHub then redeploys the site.
+Started by Windows Task Scheduler: every minute and at log-on, and daily at 07:00 with
+--daily (that task may wake the PC from sleep). Each start it:
+  - checks Pathé for new or changed showtimes once an hour (07:00-24:00), and
+  - otherwise only checks Supabase for new movie requests, and looks those up straight away.
+It pushes site/data/poll.json only when the showtimes or requests actually changed (or the
+"up to date as of" time on the site is more than STAMP_MAX_HOURS old); GitHub then
+redeploys the site.
 
 Log: logs/local_job.log in this repository (not committed).
 """
@@ -15,14 +17,16 @@ import pathlib
 import subprocess
 import sys
 import time
-import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DATA = ROOT / "site" / "data" / "poll.json"
 LOG = ROOT / "logs" / "local_job.log"
 LOCK = ROOT / "logs" / "local_job.lock"
+STATE = ROOT / "logs" / "state.json"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-FULL_AFTER_HOUR = 7
+FIRST_HOUR = 7          # no Pathé checks between midnight and 07:00
+CHECK_EVERY_MIN = 60    # how often to look for showtime changes
+STAMP_MAX_HOURS = 6     # push the "up to date as of" time at least this often, even without changes
 
 sys.path.insert(0, str(ROOT / "scripts"))
 import update  # noqa: E402  (same folder: read_config, http_json)
@@ -46,12 +50,29 @@ def git(*args, check=True):
     return run("git", "-c", "user.name=Movie Night Poll", "-c", "user.email=noreply@example.invalid", *args, check=check)
 
 
-def poll_state():
+def read_poll():
     try:
-        d = json.loads(DATA.read_text(encoding="utf8"))
+        return json.loads(DATA.read_text(encoding="utf8"))
     except Exception:
-        return "", set()
-    return str(d.get("updated", "")), set((d.get("requests") or {}).keys())
+        return {}
+
+
+def stamp_time(d):
+    try:
+        return dt.datetime.strptime(str(d.get("updated", "")), "%Y-%m-%d %H:%M")
+    except ValueError:
+        return dt.datetime.min
+
+
+def last_check():
+    try:
+        return dt.datetime.fromisoformat(json.loads(STATE.read_text(encoding="utf8"))["last_check"])
+    except Exception:
+        return stamp_time(read_poll())
+
+
+def save_check(when):
+    STATE.write_text(json.dumps({"last_check": when.isoformat(timespec="seconds")}), encoding="utf8")
 
 
 def pending_requests(known):
@@ -77,6 +98,10 @@ def pull_when_online(tries):
             time.sleep(30)
 
 
+def without_stamp(d):
+    return {k: v for k, v in d.items() if k != "updated"}
+
+
 def main():
     daily = "--daily" in sys.argv
     LOCK.parent.mkdir(exist_ok=True)
@@ -84,30 +109,42 @@ def main():
         return  # a previous run is still busy
     LOCK.write_text(str(os.getpid()))
     try:
-        updated, known = poll_state()  # only this PC writes poll.json, so the local copy is current
         now = dt.datetime.now()
+        old = read_poll()  # only this PC writes poll.json, so the local copy is current
         reason = ""
-        if updated[:10] < now.date().isoformat() and (daily or now.hour >= FULL_AFTER_HOUR):
-            reason = "daily refresh"
-        else:
-            new = pending_requests(known)
-            if new:
-                reason = f"new request(s) {', '.join(new)}"
+        new = pending_requests(set((old.get("requests") or {}).keys()))
+        if new:
+            reason = f"new request(s) {', '.join(new)}"
+        elif daily or (now.hour >= FIRST_HOUR and now - last_check() >= dt.timedelta(minutes=CHECK_EVERY_MIN)):
+            reason = "showtime check"
         if not reason:
             return
-        log(f"start: {reason}")
         pull_when_online(6 if daily else 2)
+        old_text = DATA.read_text(encoding="utf8") if DATA.exists() else ""
+        old = read_poll()
         r = run(sys.executable.replace("pythonw.exe", "python.exe"), "-I", str(ROOT / "scripts" / "update.py"), check=False)
-        for line in (r.stdout + r.stderr).strip().splitlines()[-12:]:
-            log("  " + line)
+        output = (r.stdout + r.stderr).strip().splitlines()
         if r.returncode != 0:
+            log(f"start: {reason}")
+            for line in output[-12:]:
+                log("  " + line)
             log(f"update failed (exit {r.returncode}); nothing pushed")
             return
+        save_check(now)
+        fresh = read_poll()
+        changed = without_stamp(fresh) != without_stamp(old)
+        if not changed and now - stamp_time(old) < dt.timedelta(hours=STAMP_MAX_HOURS):
+            DATA.write_text(old_text, encoding="utf8")  # nothing new: keep the file as committed
+            return  # quiet: hourly checks without changes aren't logged
+        log(f"start: {reason}" + ("" if changed else " (no changes; refreshing the 'as of' time)"))
+        for line in output[-12:]:
+            log("  " + line)
         git("add", "site/data/poll.json")
         if git("diff", "--cached", "--quiet", check=False).returncode == 0:
             log("no changes")
             return
-        git("commit", "-q", "-m", f"Showtimes update ({reason})")
+        label = reason if changed else "still up to date"
+        git("commit", "-q", "-m", f"Showtimes update ({label})")
         git("push", "-q")
         log("pushed; GitHub is redeploying the site")
     except Exception as e:

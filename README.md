@@ -27,7 +27,7 @@ pathe.nl blocks requests from cloud servers (GitHub Actions gets HTTP 403), so t
 
 ## Everyday running
 
-- Each morning the showtimes are refreshed and pushed; new requests are picked up within a minute or two while the PC is on. A PC that is shut down (not asleep) can't be woken, so then it catches up on the next run.
+- Showtimes are checked every hour from 07:00 to midnight and pushed when they change (the "up to date as of" time at least every 6 hours); new requests are picked up within a minute or two while the PC is on. A PC that is shut down (not asleep) can't be woken, so then it catches up on the next run.
 - Log: `logs/local_job.log`.
 - Remove a vote or request: Supabase → Table Editor → `votes` or `requests` → delete the row.
 - Add a film yourself: `python scripts/update.py --add <pathe-slug>` then commit and push `site/data/poll.json`.

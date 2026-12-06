@@ -1,4 +1,4 @@
-"""Daily Pathé Zwolle update for the Movie Night Poll site.
+"""Pathé Zwolle update for the Movie Night Poll site.
 
 Reads   site/data/poll.json   (the movies already in the poll)
         Supabase `requests`   (movies people asked for, readable with the public key)
@@ -169,7 +169,7 @@ def main():
             targets.setdefault(slug, set()).add(str(r["id"]))
             outcomes[str(r["id"])] = {"state": "added", "movie": slug}
         else:
-            outcomes[str(r["id"])] = {"state": "notfound", "note": "Not on pathe.nl yet; checked again tomorrow"}
+            outcomes[str(r["id"])] = {"state": "notfound", "note": "Not on pathe.nl yet; checked again every hour"}
 
     movies, failed = [], []
     for slug, req_ids in targets.items():
