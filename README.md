@@ -5,7 +5,7 @@ A group poll for Pathé Zwolle showings. Friends open the link, type their name 
 pathe.nl blocks requests from cloud servers (GitHub Actions gets HTTP 403), so the lookup runs on a home PC and pushes the result; GitHub only hosts the site.
 
 - `site/` the static website (GitHub Pages)
-- `site/data/poll.json` movies and showtimes, rewritten by the job
+- `site/data/poll.json` every film on Pathé Zwolle's schedule (plus requested ones) with showtimes, rewritten by the job
 - `site/config.js` your Supabase project URL and publishable key
 - `supabase/schema.sql` tables and security rules for votes and requests
 - `scripts/update.py` the Pathé lookup (Python 3, no packages needed)

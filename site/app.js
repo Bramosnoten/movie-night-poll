@@ -9,7 +9,7 @@ const dObj=ds=>{const [y,m,d]=ds.split('-').map(Number);return new Date(y,m-1,d)
 const wd=ds=>dObj(ds).toLocaleDateString('en-GB',{weekday:'short'});
 const dlab=ds=>{const d=dObj(ds);return wd(ds)+' '+d.getDate()+' '+MON[d.getMonth()]};
 const longDate=ds=>{const d=dObj(ds);return d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear()};
-const norm=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,' ').trim();
+const norm=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 const plural=(n,w)=>n+' '+w+(n===1?'':'s');
 const isDate=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s);
 const isTime=s=>typeof s==='string'&&/^\d\d:\d\d$/.test(s);
@@ -31,13 +31,13 @@ function setMovies(raw){
   const shows=(Array.isArray(b.shows)?b.shows:[]).filter(s=>s&&isDate(s.d)&&isTime(s.t)&&s.d>=today).map(s=>({d:s.d,t:s.t,e:isTime(s.e)?s.e:'',f:F[s.f]?s.f:'STD',pv:!!s.pv,v:typeof s.v==='string'?s.v.slice(0,6):'',b:typeof s.b==='string'&&s.b.startsWith('https://s.pathe.nl/')?s.b:''}));
   const upcoming=!shows.length&&isDate(b.release)&&b.release>=today;
   if(!shows.length&&!upcoming)continue;
-  list.push({id:b.id,title:b.title.slice(0,120),url:typeof b.url==='string'&&b.url.startsWith('https://www.pathe.nl/')?b.url:'',release:isDate(b.release)?b.release:'',runtime:+b.runtime||0,shows,upcoming})}
+  list.push({id:b.id,title:b.title.slice(0,120),url:typeof b.url==='string'&&b.url.startsWith('https://www.pathe.nl/')?b.url:'',release:isDate(b.release)?b.release:'',runtime:+b.runtime||0,shows,upcoming,auto:!!b.auto})}
  list.sort((a,b)=>(a.upcoming-b.upcoming)||((a.release||'9999').localeCompare(b.release||'9999'))||a.title.localeCompare(b.title));
  M=list;SH={};BYM={};VALID=new Set();
  for(const m of M){BYM[m.id]=[];
   for(const s of m.shows){const k=m.id+'|'+s.d+'|'+s.t.replace(':','');if(SH[k])continue;const o={...s,k,mid:m.id};SH[k]=o;BYM[m.id].push(o);VALID.add(k)}
   if(m.upcoming){VALID.add(m.id+'|in');for(const f of NF)VALID.add(m.id+'|fmt|'+f)}}
- cur=hashId()||(M.some(m=>m.id===cur)?cur:(M[0]&&M[0].id)||null);
+ cur=hashId()||(M.some(m=>m.id===cur)?cur:(ordered()[0]||{}).id||null);
 }
 const hashId=()=>{const h=decodeURIComponent(location.hash.slice(1));return M.some(m=>m.id===h)?h:null};
 const clean=p=>{const o={};if(p&&typeof p==='object'&&!Array.isArray(p))for(const [k,v] of Object.entries(p))if(v===1||v===2)o[k]=v;return o};
@@ -61,14 +61,26 @@ function renderMe(){
  if(myName&&!editingName){el.className='me';el.innerHTML=`<span>Voting as <strong>${esc(myName)}</strong></span><button class="lnk" type="button" id="nm-edit">Change</button>`;return}
  el.innerHTML=`<form id="nmf" class="me" autocomplete="off"><label for="nm">Your name</label><input id="nm" maxlength="40" required value="${esc(myName)}" placeholder="So friends know it's you"><button class="btn" type="submit">${myName?'Save':'Start voting'}</button></form>`;
 }
+/* picked films (seeded or requested) and films with votes come first, most voters first;
+   the rest of Pathé Zwolle's schedule follows alphabetically */
+function ordered(){
+ const n={};for(const v of voters())for(const k of Object.keys(v.p)){const id=k.split('|')[0];(n[id]||(n[id]=new Set())).add(v.id)}
+ const pos=new Map(M.map((m,i)=>[m.id,i]));
+ return M.map(m=>({m,n:n[m.id]?n[m.id].size:0})).map(x=>({...x,top:!x.m.auto||x.n>0}))
+  .sort((a,b)=>(b.top-a.top)||(a.top?(b.n-a.n)||(pos.get(a.m.id)-pos.get(b.m.id)):a.m.title.localeCompare(b.m.title)))
+  .map(x=>Object.assign(x.m,{top:x.top}))}
 function renderLeaders(){
- $('leaders').innerHTML=M.map(m=>{
+ $('leaders').innerHTML=ordered().filter(m=>m.top).map(m=>{
   if(m.upcoming){const T=tally(m.id);const n=T[m.id+'|in']?T[m.id+'|in'].can.length:0;
    return `<button class="ld" data-tab="${esc(m.id)}"><h3>${esc(m.title)}</h3><div class="lt">${n?plural(n,'person')+' in':'Out '+esc(longDate(m.release))}</div><div class="ls">No showtimes yet</div></button>`}
   const r=ranked(m.id)[0];
   return `<button class="ld" data-tab="${esc(m.id)}"><h3>${esc(m.title)}</h3>`+(r?`<div class="lt">${esc(sLabel(r.s))}</div><div class="ls">${esc(fullFmt(r.s))} · ${plural(r.score,'point')} from ${plural(r.fav.length+r.can.length,'person')}</div>`:`<div class="lt">No votes yet</div><div class="ls">${plural(BYM[m.id].length,'showing')} to choose from</div>`)+`</button>`}).join('')}
 function renderTabs(){
- $('tabs').innerHTML=M.map(m=>`<button class="tab" role="tab" id="tab-${esc(m.id)}" data-tab="${esc(m.id)}" aria-selected="${m.id===cur}">${esc(m.title)}</button>`).join('')
+ const q=norm($('find').value),all=ordered();
+ const list=q?all.filter(m=>norm(m.title).includes(q)):all;
+ $('find').placeholder=`Search ${plural(M.length,'movie')} at Pathé Zwolle`;
+ $('find-n').textContent=q?(list.length?list.length+(list.length===1?' match':' matches'):`No movie matching “${$('find').value.trim()}” at Pathé Zwolle. Request it below if it's coming out.`):'';
+ $('tabs').innerHTML=list.map((m,i)=>`<button class="tab${!q&&i&&!m.top&&list[i-1].top?' sep':''}" role="tab" id="tab-${esc(m.id)}" data-tab="${esc(m.id)}" aria-selected="${m.id===cur}">${esc(m.title)}</button>`).join('')
  const sel=tabsEl.querySelector('[aria-selected="true"]');
  if(sel){const l=sel.offsetLeft-tabsEl.offsetLeft,r=l+sel.offsetWidth;
   if(l<tabsEl.scrollLeft)tabsEl.scrollLeft=l-8;else if(r>tabsEl.scrollLeft+tabsEl.clientWidth)tabsEl.scrollLeft=r-tabsEl.clientWidth+8}
@@ -259,8 +271,14 @@ document.addEventListener('click',async e=>{
  if(t.id==='clear'){if(!myName){askName();return}for(const k of Object.keys(mine))if(k.startsWith(cur+'|'))delete mine[k];renderAllButMe();queueSave();return}
  if(t.id==='copy')copyPicks()});
 document.addEventListener('keydown',e=>{if(!e.target.classList||!e.target.classList.contains('tab'))return;
- const i=M.findIndex(m=>m.id===cur);let j=null;if(e.key==='ArrowRight')j=(i+1)%M.length;if(e.key==='ArrowLeft')j=(i-1+M.length)%M.length;
- if(j!==null){cur=M[j].id;location.hash=cur;renderAllButMe();$('tab-'+cur).focus()}});
+ const ids=[...$('tabs').querySelectorAll('.tab')].map(b=>b.dataset.tab),i=ids.indexOf(cur);let j=null;if(e.key==='ArrowRight')j=(i+1)%ids.length;if(e.key==='ArrowLeft')j=(i-1+ids.length)%ids.length;
+ if(j!==null){cur=ids[j];location.hash=cur;renderAllButMe();$('tab-'+cur).focus()}});
+$('find').addEventListener('input',()=>{tabsEl.scrollLeft=0;renderTabs()});
+$('find').addEventListener('keydown',e=>{
+ if(e.key==='Escape'){e.target.value='';renderTabs();return}
+ if(e.key!=='Enter')return;e.preventDefault();
+ const first=$('tabs').querySelector('.tab');if(!first)return;
+ cur=first.dataset.tab;location.hash=cur;renderAllButMe();$('panel').scrollIntoView({block:'nearest'})});
 window.addEventListener('hashchange',()=>{const h=hashId();if(h&&h!==cur){cur=h;renderAllButMe()}});
 
 /* ---------- boot ---------- */

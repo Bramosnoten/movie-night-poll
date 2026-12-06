@@ -3,7 +3,11 @@
 Reads   site/data/poll.json   (the movies already in the poll)
         Supabase `requests`   (movies people asked for, readable with the public key)
 Fetches pathe.nl              (film list, details and Zwolle showtimes)
-Writes  site/data/poll.json   (movies with future showings, request outcomes)
+Writes  site/data/poll.json   (every film on Pathé Zwolle's schedule, plus requested and
+                               seeded films; request outcomes)
+
+Films that are only in because they're on the schedule get "auto": 1 and drop out when their
+last showing has passed. Requested and seeded films stay as long as Pathé lists them.
 
 Run locally:  python scripts/update.py
 Seed a list:  python scripts/update.py --add avengers-doomsday-48093 dune-part-three-49620
@@ -17,6 +21,7 @@ import sys
 import unicodedata
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DATA = ROOT / "site" / "data" / "poll.json"
@@ -155,27 +160,43 @@ def main():
     now = local.strftime("%Y-%m-%d %H:%M")
 
     old = json.loads(DATA.read_text(encoding="utf8")) if DATA.exists() else {}
-    targets = {m["id"]: set() for m in old.get("movies", []) if isinstance(m, dict) and m.get("id")}
+    # films people picked (seeded or requested) stay; auto films are re-read from the schedule
+    targets = {m["id"]: set() for m in old.get("movies", []) if isinstance(m, dict) and m.get("id") and not m.get("auto")}
     for slug in a.add:
         targets.setdefault(slug, set())
 
     all_shows = get("/api/shows?language=nl").get("shows", [])
     cinema_shows = get(f"/api/cinema/{CINEMA}/shows?language=nl").get("shows", {})
 
+    auto = set()
+    for slug, info in cinema_shows.items():
+        if slug not in targets and any(d >= today for d in (info or {}).get("days") or {}):
+            targets[slug] = set()
+            auto.add(slug)
+
     outcomes = {}
     for r in fetch_requests():
         slug = find_slug(str(r.get("title") or "")[:120], str(r.get("url") or ""), all_shows)
         if slug:
             targets.setdefault(slug, set()).add(str(r["id"]))
+            auto.discard(slug)
             outcomes[str(r["id"])] = {"state": "added", "movie": slug}
         else:
             outcomes[str(r["id"])] = {"state": "notfound", "note": "Not on pathe.nl yet; checked again every hour"}
 
+    def build(slug):
+        try:
+            return build_movie(slug, cinema_shows, today), None
+        except Exception as e:
+            return None, e
+
+    with ThreadPoolExecutor(max_workers=4) as pool:  # a few at a time: quick, but gentle on pathe.nl
+        built = dict(zip(targets, pool.map(build, targets)))
+
     movies, failed = [], []
     for slug, req_ids in targets.items():
-        try:
-            m = build_movie(slug, cinema_shows, today)
-        except Exception as e:
+        m, e = built[slug]
+        if e is not None:
             failed.append(slug)
             print(f"error: {slug}: {e}", file=sys.stderr)
             keep = next((x for x in old.get("movies", []) if x.get("id") == slug), None)
@@ -183,6 +204,10 @@ def main():
                 movies.append(keep)  # keep yesterday's data rather than dropping the film
             continue
         print(f"{slug}: {m['status']}, {len(m['shows'])} showings, release {m['release']}")
+        if slug in auto:
+            if not m["shows"]:
+                continue  # only on the schedule list without actual showings: skip
+            m["auto"] = 1
         if m["status"] == "none":
             for rid in req_ids:
                 outcomes[rid] = {"state": "ended", "movie": slug, "note": "Found on Pathé, but no showings at Zwolle"}
