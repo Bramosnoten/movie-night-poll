@@ -122,7 +122,7 @@ function renderReqs(){
  const el=$('rq-list');
  if(!reqs.length){el.innerHTML='<p class="empty">No requests yet.</p>';return}
  el.innerHTML=reqs.slice(0,30).map(r=>{const s=reqStatus[r.id]||{};const mv=s.movie&&M.find(m=>m.id===s.movie);
-  const txt=s.state==='added'?(mv?'Added: see the “'+mv.title+'” tab':'Found on Pathé, but no showings or release date yet'):s.state==='notfound'||s.state==='ended'?(typeof s.note==='string'?s.note:'Not found on Pathé yet'):'Waiting for tomorrow morning’s check';
+  const txt=s.state==='added'?(mv?'Added: see the “'+mv.title+'” tab':'Found on Pathé, but no showings or release date yet'):s.state==='notfound'||s.state==='ended'?(typeof s.note==='string'?s.note:'Not found on Pathé yet'):(Date.now()-r.at<10*60*1000?'Being looked up on Pathé…':'Waiting for the next check');
   const mineR=r.user_id===uid;
   return `<div class="rq"><b>${esc(r.title)}</b><span class="st ${s.state==='added'&&mv?'ok':''}">${esc(mineR?'You':r.name)} · ${esc(txt)}</span>${mineR?`<button class="x" data-rm="${esc(String(r.id))}" aria-label="Remove request ${esc(r.title)}">Remove</button>`:''}</div>`}).join('')}
 function render(){renderMe();renderLeaders();renderTabs();renderPanel();renderSide();renderReqs()}
@@ -176,7 +176,29 @@ async function loadVotes(){
 async function loadReqs(){
  const {data,error}=await sb.from('requests').select('id,user_id,name,title,url,created_at').order('created_at',{ascending:false}).limit(100);
  if(error)throw error;
- reqs=(data||[]).filter(r=>typeof r.title==='string').map(r=>({id:r.id,user_id:r.user_id,name:typeof r.name==='string'?r.name.slice(0,40):'',title:r.title.slice(0,120)}))}
+ reqs=(data||[]).filter(r=>typeof r.title==='string').map(r=>({id:r.id,user_id:r.user_id,name:typeof r.name==='string'?r.name.slice(0,40):'',title:r.title.slice(0,120),at:Date.parse(r.created_at)||0}))}
+
+/* ---------- poll.json: the movie list the GitHub workflow writes ---------- */
+async function loadPoll(fresh){
+ const stamp=fresh?String(Date.now()):new Date().toISOString().slice(0,13);
+ const r=await fetch('data/poll.json?v='+stamp,{cache:'no-cache'});
+ if(!r.ok)throw new Error('HTTP '+r.status);
+ const d=await r.json();
+ updated=typeof d.updated==='string'?d.updated:'';
+ reqStatus=d.requests&&typeof d.requests==='object'?d.requests:{};
+ setMovies(d.movies)}
+/* after a request, re-read poll.json until the workflow has handled it (about 2-4 minutes) */
+let watchT=null;
+function watchRequest(id){
+ clearTimeout(watchT);const until=Date.now()+8*60*1000;
+ const tick=async()=>{
+  try{await loadPoll(true);renderAllButMe()}catch(e){}
+  const s=reqStatus[id];
+  if(s){const mv=s.movie&&M.find(m=>m.id===s.movie);
+   $('rq-msg').textContent=s.state==='added'&&mv?'“'+mv.title+'” has been added. Pick your showings!':(typeof s.note==='string'?s.note:'Checked: not on Pathé yet.');return}
+  if(Date.now()<until)watchT=setTimeout(tick,20000);
+  else $('rq-msg').textContent='Still waiting for Pathé; it will show up after the next check.'};
+ watchT=setTimeout(tick,45000)}
 let reloadT={};
 function reloadSoon(what){clearTimeout(reloadT[what]);reloadT[what]=setTimeout(async()=>{try{await(what==='votes'?loadVotes():loadReqs());renderAllButMe()}catch(e){console.warn(e)}},300)}
 
@@ -198,9 +220,10 @@ document.addEventListener('submit',async e=>{
  if(reqs.some(r=>r.user_id===uid&&norm(r.title)===norm(title))){msg.textContent='You already requested that one.';return}
  msg.textContent='Sending…';
  try{await ensureUser();
-  const {error}=await sb.from('requests').insert({title:title.slice(0,120),url:url.slice(0,300)||null,name:myName});
+  const {data,error}=await sb.from('requests').insert({title:title.slice(0,120),url:url.slice(0,300)||null,name:myName}).select('id').single();
   if(error)throw error;
-  msg.textContent='Requested. It will be looked up at Pathé Zwolle tomorrow morning.';e.target.reset();await loadReqs();renderAllButMe()}
+  msg.textContent='Requested! Looking it up on Pathé Zwolle now; this usually takes 2 to 4 minutes. You can keep voting meanwhile.';
+  e.target.reset();await loadReqs();renderAllButMe();if(data&&data.id!=null)watchRequest(String(data.id))}
  catch(err){msg.textContent=/10 open requests|full/.test(err&&err.message||'')?err.message+'.':'Couldn’t send the request, try again.'}});
 
 document.addEventListener('click',async e=>{
@@ -220,14 +243,7 @@ window.addEventListener('hashchange',()=>{const h=hashId();if(h&&h!==cur){cur=h;
 /* ---------- boot ---------- */
 render();
 (async()=>{
- try{
-  const stamp=new Date().toISOString().slice(0,13);
-  const r=await fetch('data/poll.json?v='+stamp,{cache:'no-cache'});
-  if(!r.ok)throw new Error('HTTP '+r.status);
-  const d=await r.json();
-  updated=typeof d.updated==='string'?d.updated:'';
-  reqStatus=d.requests&&typeof d.requests==='object'?d.requests:{};
-  setMovies(d.movies);loaded=true}
+ try{await loadPoll(false);loaded=true}
  catch(e){console.warn(e);loaded=true;setStatus('Couldn’t load the schedule')}
  if(!sb){render();setStatus(configured?'':'Voting isn’t set up yet: showtimes only');return}
  try{const {data:{session}}=await sb.auth.getSession();if(session)uid=session.user.id}catch(e){}

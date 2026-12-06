@@ -20,6 +20,8 @@ A group poll for Pathé Zwolle showings. Friends open the link, type their name 
    - Actions tab → "Daily Pathé update and deploy" → **Run workflow** once.
    - The site appears at `https://<your-user>.github.io/<repo>/`.
 
+3. **Instant updates on request** (optional): follow `supabase/instant_update.sql`. A new request then starts the workflow straight away, so the film appears within a few minutes instead of the next morning.
+
 ## Everyday running
 
 - The workflow runs every morning around 06:15 (07:15 in summer), refreshes the showtimes, processes requests and redeploys.
