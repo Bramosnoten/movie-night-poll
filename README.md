@@ -1,13 +1,16 @@
 # Movie Night Poll
 
-A group poll for Pathé Zwolle showings. Friends open the link, type their name and tap the showings they can make; the page tallies the favourite showing and format per movie. Anyone can request an upcoming film, and a daily job looks it up on pathe.nl and adds it.
+A group poll for Pathé Zwolle showings. Friends open the link, type their name and tap the showings they can make; the page tallies the favourite showing and format per movie. Anyone can request an upcoming film; a job on the organiser's PC looks it up on pathe.nl and adds it.
+
+pathe.nl blocks requests from cloud servers (GitHub Actions gets HTTP 403), so the lookup runs on a home PC and pushes the result; GitHub only hosts the site.
 
 - `site/` the static website (GitHub Pages)
-- `site/data/poll.json` movies and showtimes, rewritten every morning by the job
+- `site/data/poll.json` movies and showtimes, rewritten by the job
 - `site/config.js` your Supabase project URL and publishable key
 - `supabase/schema.sql` tables and security rules for votes and requests
-- `scripts/update.py` the daily Pathé lookup (Python 3, no packages needed)
-- `.github/workflows/daily.yml` runs the lookup daily and deploys the site
+- `scripts/update.py` the Pathé lookup (Python 3, no packages needed)
+- `scripts/local_job.py` run by Windows Task Scheduler: pulls, runs the lookup when needed, commits and pushes
+- `.github/workflows/daily.yml` deploys the site on every push
 
 ## One-time setup
 
@@ -17,14 +20,14 @@ A group poll for Pathé Zwolle showings. Friends open the link, type their name 
    - Project Settings → API: copy the **Project URL** and the **publishable (anon) key** into `site/config.js`. Never use the secret / service_role key.
 2. **GitHub**: create a public repository and push this folder to its `main` branch.
    - Settings → Pages → Source: **GitHub Actions**.
-   - Actions tab → "Daily Pathé update and deploy" → **Run workflow** once.
    - The site appears at `https://<your-user>.github.io/<repo>/`.
-
-3. **Instant updates on request** (optional): follow `supabase/instant_update.sql`. A new request then starts the workflow straight away, so the film appears within a few minutes instead of the next morning.
+3. **Windows Task Scheduler** on a PC that can push to the repository (two tasks, both running `pythonw.exe scripts\local_job.py`):
+   - **Movie Night Poll - daily**: every day at 07:00 with argument `--daily`, "Wake the computer to run this task" on.
+   - **Movie Night Poll - requests**: at log-on and every 10 minutes; checks Supabase for new requests.
 
 ## Everyday running
 
-- The workflow runs every morning around 06:15 (07:15 in summer), refreshes the showtimes, processes requests and redeploys.
-- Run it by hand any time from the Actions tab.
+- Each morning the showtimes are refreshed and pushed; new requests are picked up within about 10 minutes while the PC is on. A PC that is shut down (not asleep) can't be woken, so then it catches up on the next run.
+- Log: `logs/local_job.log`.
 - Remove a vote or request: Supabase → Table Editor → `votes` or `requests` → delete the row.
 - Add a film yourself: `python scripts/update.py --add <pathe-slug>` then commit and push `site/data/poll.json`.

@@ -106,3 +106,12 @@ footer p{margin:0 0 6px;max-width:80ch}
 .me.ask input{outline:3px solid #fff;outline-offset:2px}
 @media(max-width:700px){.hr{justify-items:start}}
 @media(max-width:600px){.leaders{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}.ld{flex:0 0 78%;scroll-snap-align:start}}
+.tabbar{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);margin-bottom:20px}
+.tabbar .tabs{flex:1;border-bottom:0;margin-bottom:0;scroll-behavior:smooth;scrollbar-width:none}
+.tabbar .tabs::-webkit-scrollbar{display:none}
+.arr{flex:none;width:44px;height:44px;border:1.5px solid var(--line);border-radius:50%;background:var(--card);color:var(--ink);font:700 24px/1 Inter,system-ui,sans-serif;cursor:pointer;display:grid;place-items:center;padding:0 0 3px}
+.arr[hidden]{display:none}
+.arr:hover:not(:disabled){border-color:var(--ink)}
+.arr:disabled{opacity:.3;cursor:default}
+.arr:focus-visible{outline:3px solid var(--cA);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.tabbar .tabs{scroll-behavior:auto}}

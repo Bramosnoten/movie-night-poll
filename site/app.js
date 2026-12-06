@@ -68,7 +68,21 @@ function renderLeaders(){
   const r=ranked(m.id)[0];
   return `<button class="ld" data-tab="${esc(m.id)}"><h3>${esc(m.title)}</h3>`+(r?`<div class="lt">${esc(sLabel(r.s))}</div><div class="ls">${esc(fullFmt(r.s))} · ${plural(r.score,'point')} from ${plural(r.fav.length+r.can.length,'person')}</div>`:`<div class="lt">No votes yet</div><div class="ls">${plural(BYM[m.id].length,'showing')} to choose from</div>`)+`</button>`}).join('')}
 function renderTabs(){
- $('tabs').innerHTML=M.map(m=>`<button class="tab" role="tab" id="tab-${esc(m.id)}" data-tab="${esc(m.id)}" aria-selected="${m.id===cur}">${esc(m.title)}</button>`).join('')}
+ $('tabs').innerHTML=M.map(m=>`<button class="tab" role="tab" id="tab-${esc(m.id)}" data-tab="${esc(m.id)}" aria-selected="${m.id===cur}">${esc(m.title)}</button>`).join('')
+ const sel=tabsEl.querySelector('[aria-selected="true"]');
+ if(sel){const l=sel.offsetLeft-tabsEl.offsetLeft,r=l+sel.offsetWidth;
+  if(l<tabsEl.scrollLeft)tabsEl.scrollLeft=l-8;else if(r>tabsEl.scrollLeft+tabsEl.clientWidth)tabsEl.scrollLeft=r-tabsEl.clientWidth+8}
+ updArrows()}
+const tabsEl=$('tabs'),prevB=$('tabs-prev'),nextB=$('tabs-next');
+function updArrows(){
+ const over=tabsEl.scrollWidth>tabsEl.clientWidth+2;
+ prevB.hidden=nextB.hidden=!over;
+ prevB.disabled=tabsEl.scrollLeft<=2;
+ nextB.disabled=tabsEl.scrollLeft+tabsEl.clientWidth>=tabsEl.scrollWidth-2}
+prevB.addEventListener('click',()=>tabsEl.scrollBy({left:-tabsEl.clientWidth*0.7}));
+nextB.addEventListener('click',()=>tabsEl.scrollBy({left:tabsEl.clientWidth*0.7}));
+tabsEl.addEventListener('scroll',updArrows,{passive:true});
+const tabsResize=new ResizeObserver(updArrows);tabsResize.observe(tabsEl);
 function ticket(s,T,max){
  const st=mine[s.k]||0,e=T[s.k],sc=e?e.score:0;
  const who=e?[...e.fav.map(n=>'★ '+n),...e.can].join(', '):'';
@@ -122,7 +136,7 @@ function renderReqs(){
  const el=$('rq-list');
  if(!reqs.length){el.innerHTML='<p class="empty">No requests yet.</p>';return}
  el.innerHTML=reqs.slice(0,30).map(r=>{const s=reqStatus[r.id]||{};const mv=s.movie&&M.find(m=>m.id===s.movie);
-  const txt=s.state==='added'?(mv?'Added: see the “'+mv.title+'” tab':'Found on Pathé, but no showings or release date yet'):s.state==='notfound'||s.state==='ended'?(typeof s.note==='string'?s.note:'Not found on Pathé yet'):(Date.now()-r.at<10*60*1000?'Being looked up on Pathé…':'Waiting for the next check');
+  const txt=s.state==='added'?(mv?'Added: see the “'+mv.title+'” tab':'Found on Pathé, but no showings or release date yet'):s.state==='notfound'||s.state==='ended'?(typeof s.note==='string'?s.note:'Not found on Pathé yet'):(Date.now()-r.at<30*60*1000?'Being looked up on Pathé…':'Waiting for the next check');
   const mineR=r.user_id===uid;
   return `<div class="rq"><b>${esc(r.title)}</b><span class="st ${s.state==='added'&&mv?'ok':''}">${esc(mineR?'You':r.name)} · ${esc(txt)}</span>${mineR?`<button class="x" data-rm="${esc(String(r.id))}" aria-label="Remove request ${esc(r.title)}">Remove</button>`:''}</div>`}).join('')}
 function render(){renderMe();renderLeaders();renderTabs();renderPanel();renderSide();renderReqs()}
@@ -187,17 +201,17 @@ async function loadPoll(fresh){
  updated=typeof d.updated==='string'?d.updated:'';
  reqStatus=d.requests&&typeof d.requests==='object'?d.requests:{};
  setMovies(d.movies)}
-/* after a request, re-read poll.json until the workflow has handled it (about 2-4 minutes) */
+/* after a request, re-read poll.json until the organiser's PC has handled it (usually within 10 minutes) */
 let watchT=null;
 function watchRequest(id){
- clearTimeout(watchT);const until=Date.now()+8*60*1000;
+ clearTimeout(watchT);const until=Date.now()+30*60*1000;
  const tick=async()=>{
   try{await loadPoll(true);renderAllButMe()}catch(e){}
   const s=reqStatus[id];
   if(s){const mv=s.movie&&M.find(m=>m.id===s.movie);
    $('rq-msg').textContent=s.state==='added'&&mv?'“'+mv.title+'” has been added. Pick your showings!':(typeof s.note==='string'?s.note:'Checked: not on Pathé yet.');return}
-  if(Date.now()<until)watchT=setTimeout(tick,20000);
-  else $('rq-msg').textContent='Still waiting for Pathé; it will show up after the next check.'};
+  if(Date.now()<until)watchT=setTimeout(tick,30000);
+  else $('rq-msg').textContent='Not looked up yet; it will show up after the next check.'};
  watchT=setTimeout(tick,45000)}
 let reloadT={};
 function reloadSoon(what){clearTimeout(reloadT[what]);reloadT[what]=setTimeout(async()=>{try{await(what==='votes'?loadVotes():loadReqs());renderAllButMe()}catch(e){console.warn(e)}},300)}
@@ -222,7 +236,7 @@ document.addEventListener('submit',async e=>{
  try{await ensureUser();
   const {data,error}=await sb.from('requests').insert({title:title.slice(0,120),url:url.slice(0,300)||null,name:myName}).select('id').single();
   if(error)throw error;
-  msg.textContent='Requested! Looking it up on Pathé Zwolle now; this usually takes 2 to 4 minutes. You can keep voting meanwhile.';
+  msg.textContent='Requested! It gets looked up on Pathé Zwolle, usually within about 10 minutes. You can keep voting meanwhile; it will appear here by itself.';
   e.target.reset();await loadReqs();renderAllButMe();if(data&&data.id!=null)watchRequest(String(data.id))}
  catch(err){msg.textContent=/10 open requests|full/.test(err&&err.message||'')?err.message+'.':'Couldn’t send the request, try again.'}});
 

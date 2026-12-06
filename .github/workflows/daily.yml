@@ -1,58 +1,34 @@
-name: Daily Pathé update and deploy
+name: Deploy site
+
+# Showtimes are refreshed on the organiser's PC (scripts/local_job.py), because
+# pathe.nl blocks requests from cloud servers. Every push of new data lands here
+# and redeploys the site to GitHub Pages.
 
 on:
-  schedule:
-    - cron: "15 5 * * *"   # 05:15 UTC = 06:15 Dutch winter time, 07:15 summer time
-  workflow_dispatch:        # "Run workflow" button on the Actions tab
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
   pages: write
   id-token: write
 
 concurrency:
   group: pages
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
-  update:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Refresh Pathé Zwolle showtimes and requests
-        if: github.event_name != 'push'
-        run: python scripts/update.py
-
-      - name: Save the new data in the repository
-        if: github.event_name != 'push'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add site/data/poll.json
-          if ! git diff --cached --quiet; then
-            git commit -m "Daily showtimes update"
-            git push
-          fi
-
-      - uses: actions/configure-pages@v5
-
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-
   deploy:
-    needs: update
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
       - id: deployment
         uses: actions/deploy-pages@v4

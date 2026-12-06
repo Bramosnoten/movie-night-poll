@@ -29,7 +29,11 @@
 
 <main class="band">
   <div class="wrap">
-    <nav class="tabs" id="tabs" role="tablist" aria-label="Movies"></nav>
+    <div class="tabbar">
+      <button class="arr" id="tabs-prev" type="button" aria-label="Scroll movies left" hidden>‹</button>
+      <nav class="tabs" id="tabs" role="tablist" aria-label="Movies"></nav>
+      <button class="arr" id="tabs-next" type="button" aria-label="Scroll movies right" hidden>›</button>
+    </div>
     <div class="main">
       <section id="panel" aria-live="polite"><p class="empty">Loading the schedule…</p></section>
       <aside id="side"></aside>
@@ -41,7 +45,7 @@
   <div class="wrap reqg">
     <div>
       <h2>Add a movie that's coming out</h2>
-      <p>Request any film and it's looked up at Pathé Zwolle within a few minutes, and again every morning. It then appears here as a new tab for everyone: with showtimes if Pathé has them, or with "count me in" and format votes until it does.</p>
+      <p>Request any film and it's looked up at Pathé Zwolle, usually within about 10 minutes, and again every morning. It then appears here as a new tab for everyone: with showtimes if Pathé has them, or with "count me in" and format votes until it does.</p>
       <form id="rqf" autocomplete="off">
         <label for="rq-title">Movie title<input id="rq-title" name="title" maxlength="120" required placeholder="e.g. Toy Story 5"></label>
         <label for="rq-url"><b>Pathé link <span>(optional, helps find the right film)</span></b><input id="rq-url" name="url" maxlength="300" inputmode="url" placeholder="https://www.pathe.nl/nl/films/…"></label>
@@ -59,7 +63,7 @@
 
 <footer class="band">
   <div class="wrap">
-    <p>Showtimes come from pathe.nl and are refreshed every morning. Check Pathé before booking, as times can change. This page is a private group poll, not a Pathé site.</p>
+    <p>Showtimes come from pathe.nl and are refreshed daily. Check Pathé before booking, as times can change. This page is a private group poll, not a Pathé site.</p>
     <p>Everyone with the link sees each voter's name, picks and requests. Your picks are tied to this browser; use the same device to change them later.</p>
   </div>
 </footer>
