@@ -23,11 +23,11 @@ pathe.nl blocks requests from cloud servers (GitHub Actions gets HTTP 403), so t
    - The site appears at `https://<your-user>.github.io/<repo>/`.
 3. **Windows Task Scheduler** on a PC that can push to the repository (two tasks, both running `pythonw.exe scripts\local_job.py`):
    - **Movie Night Poll - daily**: every day at 07:00 with argument `--daily`, "Wake the computer to run this task" on.
-   - **Movie Night Poll - requests**: at log-on and every 10 minutes; checks Supabase for new requests.
+   - **Movie Night Poll - requests**: at log-on and every minute; checks Supabase for new requests.
 
 ## Everyday running
 
-- Each morning the showtimes are refreshed and pushed; new requests are picked up within about 10 minutes while the PC is on. A PC that is shut down (not asleep) can't be woken, so then it catches up on the next run.
+- Each morning the showtimes are refreshed and pushed; new requests are picked up within a minute or two while the PC is on. A PC that is shut down (not asleep) can't be woken, so then it catches up on the next run.
 - Log: `logs/local_job.log`.
 - Remove a vote or request: Supabase → Table Editor → `votes` or `requests` → delete the row.
 - Add a film yourself: `python scripts/update.py --add <pathe-slug>` then commit and push `site/data/poll.json`.

@@ -1,6 +1,6 @@
 """Runs on your own PC (Pathé blocks cloud servers, but not home connections).
 
-Started by Windows Task Scheduler: every 10 minutes and at log-on (request check), and
+Started by Windows Task Scheduler: every minute and at log-on (request check), and
 daily at 07:00 with --daily (that task may wake the PC from sleep). Each start it:
   - does the full Pathé refresh once per day (first run after 07:00), and
   - otherwise only checks Supabase for new movie requests, and refreshes if there are any.
@@ -58,7 +58,10 @@ def pending_requests(known):
     url, key = update.read_config()
     if not url or not key:
         return []
-    rows = update.http_json(f"{url}/rest/v1/requests?select=id&limit=300", {"apikey": key, "Authorization": f"Bearer {key}"})
+    try:
+        rows = update.http_json(f"{url}/rest/v1/requests?select=id&limit=300", {"apikey": key, "Authorization": f"Bearer {key}"})
+    except Exception:
+        return []  # offline or Supabase unreachable: try again next minute (no log spam)
     return [str(r["id"]) for r in rows if str(r.get("id")) not in known]
 
 
@@ -81,8 +84,7 @@ def main():
         return  # a previous run is still busy
     LOCK.write_text(str(os.getpid()))
     try:
-        pull_when_online(6 if daily else 1)
-        updated, known = poll_state()
+        updated, known = poll_state()  # only this PC writes poll.json, so the local copy is current
         now = dt.datetime.now()
         reason = ""
         if updated[:10] < now.date().isoformat() and (daily or now.hour >= FULL_AFTER_HOUR):
@@ -94,6 +96,7 @@ def main():
         if not reason:
             return
         log(f"start: {reason}")
+        pull_when_online(6 if daily else 2)
         r = run(sys.executable.replace("pythonw.exe", "python.exe"), "-I", str(ROOT / "scripts" / "update.py"), check=False)
         for line in (r.stdout + r.stderr).strip().splitlines()[-12:]:
             log("  " + line)

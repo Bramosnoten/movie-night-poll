@@ -201,7 +201,7 @@ async function loadPoll(fresh){
  updated=typeof d.updated==='string'?d.updated:'';
  reqStatus=d.requests&&typeof d.requests==='object'?d.requests:{};
  setMovies(d.movies)}
-/* after a request, re-read poll.json until the organiser's PC has handled it (usually within 10 minutes) */
+/* after a request, re-read poll.json until the organiser's PC has handled it (usually within 2 minutes) */
 let watchT=null;
 function watchRequest(id){
  clearTimeout(watchT);const until=Date.now()+30*60*1000;
@@ -210,11 +210,20 @@ function watchRequest(id){
   const s=reqStatus[id];
   if(s){const mv=s.movie&&M.find(m=>m.id===s.movie);
    $('rq-msg').textContent=s.state==='added'&&mv?'“'+mv.title+'” has been added. Pick your showings!':(typeof s.note==='string'?s.note:'Checked: not on Pathé yet.');return}
-  if(Date.now()<until)watchT=setTimeout(tick,30000);
+  if(Date.now()<until)watchT=setTimeout(tick,15000);
   else $('rq-msg').textContent='Not looked up yet; it will show up after the next check.'};
- watchT=setTimeout(tick,45000)}
+ watchT=setTimeout(tick,30000)}
 let reloadT={};
-function reloadSoon(what){clearTimeout(reloadT[what]);reloadT[what]=setTimeout(async()=>{try{await(what==='votes'?loadVotes():loadReqs());renderAllButMe()}catch(e){console.warn(e)}},300)}
+function reloadSoon(what){clearTimeout(reloadT[what]);reloadT[what]=setTimeout(async()=>{try{await(what==='votes'?loadVotes():loadReqs());renderAllButMe();if(what!=='votes')watchPending()}catch(e){console.warn(e)}},300)}
+/* someone else requested a movie: re-read poll.json on every open page until it's been handled */
+let pendT=null;
+function watchPending(){
+ if(pendT)return;const until=Date.now()+10*60*1000;
+ const tick=async()=>{pendT=null;
+  if(!reqs.some(r=>!reqStatus[r.id]))return;
+  try{await loadPoll(true);renderAllButMe()}catch(e){}
+  if(reqs.some(r=>!reqStatus[r.id])&&Date.now()<until)pendT=setTimeout(tick,20000)};
+ pendT=setTimeout(tick,20000)}
 
 /* ---------- events ---------- */
 document.addEventListener('submit',async e=>{
@@ -236,7 +245,7 @@ document.addEventListener('submit',async e=>{
  try{await ensureUser();
   const {data,error}=await sb.from('requests').insert({title:title.slice(0,120),url:url.slice(0,300)||null,name:myName}).select('id').single();
   if(error)throw error;
-  msg.textContent='Requested! It gets looked up on Pathé Zwolle, usually within about 10 minutes. You can keep voting meanwhile; it will appear here by itself.';
+  msg.textContent='Requested! It gets looked up on Pathé Zwolle, usually within a minute or two. You can keep voting meanwhile; it will appear here by itself.';
   e.target.reset();await loadReqs();renderAllButMe();if(data&&data.id!=null)watchRequest(String(data.id))}
  catch(err){msg.textContent=/10 open requests|full/.test(err&&err.message||'')?err.message+'.':'Couldn’t send the request, try again.'}});
 
