@@ -28,7 +28,7 @@ begin
     return new;  -- no token stored: requests simply wait for the morning run
   end if;
   perform net.http_post(
-    url := 'https://api.github.com/repos/__OWNER__/__REPO__/actions/workflows/daily.yml/dispatches',
+    url := 'https://api.github.com/repos/Bramosnoten/movie-night-poll/actions/workflows/daily.yml/dispatches',
     body := jsonb_build_object('ref', 'main'),
     headers := jsonb_build_object(
       'Authorization', 'Bearer ' || tok,
