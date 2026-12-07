@@ -3,14 +3,19 @@
 Reads   site/data/poll.json   (the movies already in the poll)
         Supabase `requests`   (movies people asked for, readable with the public key)
 Fetches pathe.nl              (film list, details and Zwolle showtimes)
+        Supabase `votes`/`ratings` (which films people voted on or rated)
 Writes  site/data/poll.json   (every film on Pathé Zwolle's schedule, plus requested and
-                               seeded films; request outcomes)
+                               seeded films; request outcomes; the "rated" list)
 
 Films that are only in because they're on the schedule get "auto": 1 and drop out when their
 last showing has passed. Requested and seeded films stay as long as Pathé lists them.
 
 Run locally:  python scripts/update.py
 Seed a list:  python scripts/update.py --add avengers-doomsday-48093 dune-part-three-49620
+Rate page:    python scripts/update.py --rate verity-50915
+
+"rated" lists the films on the site's Rate page: every film anyone voted on or rated, plus
+films added with --rate. It only grows, so films stay rateable after their showings end.
 """
 import argparse
 import datetime as dt
@@ -71,16 +76,52 @@ def read_config():
     return (url.group(1).rstrip("/") if url else None), (key.group(1) if key else None)
 
 
-def fetch_requests():
+def fetch_rows(table, query):
     url, key = read_config()
     if not url or not key:
-        print("note: Supabase not configured in site/config.js; skipping requests")
+        print(f"note: Supabase not configured in site/config.js; skipping {table}")
         return []
-    rows = http_json(
-        f"{url}/rest/v1/requests?select=id,title,url&order=id.asc&limit=300",
-        {"apikey": key, "Authorization": f"Bearer {key}"},
-    )
+    rows = http_json(f"{url}/rest/v1/{table}?{query}", {"apikey": key, "Authorization": f"Bearer {key}"})
     return rows if isinstance(rows, list) else []
+
+
+def fetch_requests():
+    return fetch_rows("requests", "select=id,title,url&order=id.asc&limit=300")
+
+
+SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,119}")
+
+
+def update_rated(old_rated, extra, movies, today):
+    """Keep the Rate page list: old entries, plus films with votes or ratings, plus --rate slugs."""
+    rated = {r["id"]: r for r in old_rated if isinstance(r, dict) and isinstance(r.get("id"), str)}
+    want = list(extra)
+    try:
+        for row in fetch_rows("votes", "select=picks&limit=1000"):
+            want += [k.split("|")[0] for k in (row.get("picks") or {})]
+        for row in fetch_rows("ratings", "select=movie&limit=5000"):
+            want.append(str(row.get("movie") or ""))
+    except Exception as e:
+        print(f"warn: couldn't read votes/ratings: {e}", file=sys.stderr)
+    known = {m["id"]: m for m in movies}
+    for slug in dict.fromkeys(want):
+        if slug in rated or not SLUG.fullmatch(slug):
+            continue
+        try:
+            info = get(f"/api/show/{slug}?language=nl")
+            title = info.get("title") or (known.get(slug) or {}).get("title")
+            poster = ((info.get("posterPath") or {}).get("md") or "") if isinstance(info.get("posterPath"), dict) else ""
+        except Exception as e:
+            print(f"warn: rated {slug}: {e}", file=sys.stderr)
+            if slug not in known:
+                continue
+            title, poster = known[slug]["title"], ""
+        entry = {"id": slug, "title": title, "url": f"{BASE}/nl/films/{slug}", "added": today}
+        if poster.startswith("https://media.pathe.nl/"):
+            entry["poster"] = poster
+        rated[slug] = entry
+        print(f"rate page: added {slug} ({title})")
+    return sorted(rated.values(), key=lambda r: (r.get("added", ""), r["id"]), reverse=True)
 
 
 def find_slug(title, url, all_shows):
@@ -100,8 +141,9 @@ def find_slug(title, url, all_shows):
         return part[0]["slug"]
     try:
         res = get("/api/search/full?" + urllib.parse.urlencode({"q": title, "language": "nl"}))
-        shows = res.get("shows") if isinstance(res, dict) else None
-        if isinstance(shows, list) and shows and shows[0].get("slug"):
+        shows = res.get("shows") if isinstance(res, dict) else res  # Pathé answers with a plain list
+        shows = [x for x in shows or [] if isinstance(x, dict) and x.get("slug") and x.get("type", "show") == "show"]
+        if shows:
             return shows[0]["slug"]
     except Exception:
         pass
@@ -150,6 +192,7 @@ def build_movie(slug, cinema_shows, today):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--add", nargs="*", default=[], help="Pathé slugs to add to the poll")
+    ap.add_argument("--rate", nargs="*", default=[], help="Pathé slugs to put on the Rate page")
     a = ap.parse_args()
     try:
         from zoneinfo import ZoneInfo
@@ -214,7 +257,8 @@ def main():
             continue
         movies.append(m)
 
-    out = {"updated": now, "movies": movies, "requests": outcomes}
+    rated = update_rated(old.get("rated") or [], a.rate, movies, today)
+    out = {"updated": now, "movies": movies, "requests": outcomes, "rated": rated}
     DATA.parent.mkdir(parents=True, exist_ok=True)
     DATA.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf8")
     print(f"wrote {DATA.relative_to(ROOT)}: {len(movies)} movies, {len(outcomes)} requests, failed {failed}")

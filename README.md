@@ -8,6 +8,7 @@ pathe.nl blocks requests from cloud servers (GitHub Actions gets HTTP 403), so t
 - `site/data/poll.json` every film on Pathé Zwolle's schedule (plus requested ones) with showtimes, rewritten by the job
 - `site/config.js` your Supabase project URL and publishable key
 - `supabase/schema.sql` tables and security rules for votes and requests
+- `supabase/ratings.sql` the `ratings` table for the Rate page (star ratings and short reviews)
 - `scripts/update.py` the Pathé lookup (Python 3, no packages needed)
 - `scripts/local_job.py` run by Windows Task Scheduler: pulls, runs the lookup when needed, commits and pushes
 - `.github/workflows/daily.yml` deploys the site on every push
@@ -15,7 +16,7 @@ pathe.nl blocks requests from cloud servers (GitHub Actions gets HTTP 403), so t
 ## One-time setup
 
 1. **Supabase** (free): create a project at supabase.com.
-   - SQL Editor → New query → paste `supabase/schema.sql` → Run.
+   - SQL Editor → New query → paste `supabase/schema.sql` → Run. Then do the same with `supabase/ratings.sql`.
    - Authentication → Sign In / Providers → turn on **Allow anonymous sign-ins**.
    - Project Settings → API: copy the **Project URL** and the **publishable (anon) key** into `site/config.js`. Never use the secret / service_role key.
 2. **GitHub**: create a public repository and push this folder to its `main` branch.
@@ -30,4 +31,5 @@ pathe.nl blocks requests from cloud servers (GitHub Actions gets HTTP 403), so t
 - Showtimes are checked every hour from 07:00 to midnight and pushed when they change (the "up to date as of" time at least every 6 hours); new requests are picked up within a minute or two while the PC is on. A PC that is shut down (not asleep) can't be woken, so then it catches up on the next run.
 - Log: `logs/local_job.log`.
 - Remove a vote or request: Supabase → Table Editor → `votes` or `requests` → delete the row.
+- Rate page (`#rate`): every film anyone voted on or rated stays there, also after its showings end. Put a film there yourself with `python scripts/update.py --rate <pathe-slug>`, then commit and push `site/data/poll.json`.
 - Add a film yourself: `python scripts/update.py --add <pathe-slug>` then commit and push `site/data/poll.json`.

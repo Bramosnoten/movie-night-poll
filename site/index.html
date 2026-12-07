@@ -35,6 +35,7 @@
       <nav class="tabs" id="tabs" role="tablist" aria-label="Popular movies"></nav>
       <button class="arr" id="tabs-next" type="button" aria-label="Scroll movies right" hidden>›</button>
       <a class="allbtn" id="all-link" href="#all">All movies →</a>
+      <a class="allbtn ratebtn" href="#rate">★ Rate</a>
     </div>
     <div class="main">
       <section id="panel" aria-live="polite"><p class="empty">Loading the schedule…</p></section>
@@ -44,13 +45,21 @@
     <section id="all-view" hidden aria-labelledby="all-h">
       <div class="allhead">
         <h2 id="all-h">All movies at Pathé Zwolle</h2>
-        <button class="lnk" type="button" id="all-back">← Back to the poll</button>
+        <button class="lnk" type="button" id="all-back" data-back>← Back to the poll</button>
       </div>
       <div class="find">
         <input type="search" id="find" aria-label="Search movies" autocomplete="off" spellcheck="false" placeholder="Search movies">
         <span class="meta" id="find-n" role="status"></span>
       </div>
       <div class="mgrid" id="all-list"></div>
+    </section>
+    <section id="rate-view" hidden aria-labelledby="rate-h">
+      <div class="allhead">
+        <h2 id="rate-h">Rate the movies</h2>
+        <button class="lnk" type="button" data-back>← Back to the poll</button>
+      </div>
+      <p class="meta rate-intro">Give every film you've seen 0 to 5 stars, and add a few words if you like. Everyone sees your name next to your rating. Films show up here once someone has voted on them.</p>
+      <div class="rgrid" id="rate-list"></div>
     </section>
   </div>
 </main>

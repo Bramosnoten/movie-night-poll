@@ -21,7 +21,7 @@ const CFG=window.POLL_CONFIG||{};
 const configured=!!(CFG.supabaseUrl&&CFG.supabaseKey&&window.supabase);
 const sb=configured?window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey):null;
 
-let uid=null,myName='',editingName=false,M=[],SH={},BYM={},VALID=new Set(),votes=[],reqs=[],reqStatus={},updated='',mine={},cur=null,filt={},dirty=false,saving=false,timer=null,outText='',loaded=false;
+let uid=null,myName='',editingName=false,M=[],SH={},BYM={},VALID=new Set(),votes=[],reqs=[],reqStatus={},updated='',mine={},RATED=[],ratings=[],drafts={},rateMsg={},cur=null,filt={},dirty=false,saving=false,timer=null,outText='',loaded=false;
 try{myName=localStorage.getItem('poll-name')||''}catch(e){}
 
 /* ---------- movies (from data/poll.json, written by the organiser's PC) ---------- */
@@ -74,6 +74,7 @@ function ordered(){
  for(const m of M)m.top=top.includes(m);
  return [...top,...pop]}
 const isAll=()=>location.hash==='#all';
+const isRate=()=>location.hash==='#rate';
 function renderLeaders(){
  $('leaders').innerHTML=ordered().filter(m=>m.top).map(m=>{
   if(m.upcoming){const T=tally(m.id);const n=T[m.id+'|in']?T[m.id+'|in'].can.length:0;
@@ -90,7 +91,7 @@ function renderTabs(){
   if(l<tabsEl.scrollLeft)tabsEl.scrollLeft=l-8;else if(r>tabsEl.scrollLeft+tabsEl.clientWidth)tabsEl.scrollLeft=r-tabsEl.clientWidth+8}
  updArrows()}
 function renderAll(){
- const all=isAll();$('poll-view').hidden=all;$('all-view').hidden=!all;
+ const all=isAll();$('poll-view').hidden=all||isRate();$('all-view').hidden=!all;
  if(!all)return;
  const q=norm($('find').value);
  const list=[...M].sort((a,b)=>a.title.localeCompare(b.title)).filter(m=>!q||norm(m.title).includes(q));
@@ -158,6 +159,57 @@ function renderSide(){
   return `<div class="row"><span class="rn">${esc(nm(v))}</span><span class="rs">${esc(note)}</span></div>`}).join(''):'<p class="empty">No one yet.</p>'}</div>`;
  html+=`<div class="box"><h3>My picks</h3><div class="btns"><button class="btn" id="clear">Clear my picks here</button><button class="btn" id="copy">Copy all my picks</button></div>${outText?`<pre>${esc(outText)}</pre>`:''}</div>`;
  el.innerHTML=html}
+/* ---------- Rate page: every film anyone voted on (kept in poll.json's "rated" list by the
+   organiser's PC, so films stay after their showings end) plus anything already rated ---------- */
+function rateList(){
+ const L=new Map();
+ for(const r of RATED)L.set(r.id,{...r});
+ const voted=new Set();for(const v of votes)for(const k of Object.keys(v.p))voted.add(k.split('|')[0]);for(const k of Object.keys(mine))voted.add(k.split('|')[0]);
+ for(const id of voted){if(L.has(id))continue;const m=M.find(x=>x.id===id);if(m)L.set(id,{id,title:m.title,url:m.url,poster:''})}
+ for(const r of ratings)if(!L.has(r.movie)&&r.title)L.set(r.movie,{id:r.movie,title:r.title,url:'',poster:''});
+ return [...L.values()].sort((a,b)=>a.title.localeCompare(b.title))}
+const starTxt=n=>'★'.repeat(n)+'☆'.repeat(5-n);
+const myRating=id=>uid?ratings.find(r=>r.uid===uid&&r.movie===id):null;
+function rateCard(f){
+ const rs=ratings.filter(r=>r.movie===f.id).sort((a,b)=>b.stars-a.stars||b.at-a.at),me=myRating(f.id);
+ const avg=rs.length?rs.reduce((t,r)=>t+r.stars,0)/rs.length:0,my=me?me.stars:null;
+ const note=drafts[f.id]!=null?drafts[f.id]:(me?me.note:''),id=esc(f.id);
+ const pic=f.poster?`<img class="ph" src="${esc(f.poster)}" alt="" loading="lazy">`:`<div class="ph" aria-hidden="true">${esc(f.title.slice(0,1))}</div>`;
+ const stars=`<button class="rz" type="button" data-rate="${id}" data-s="0" aria-pressed="${my===0}" aria-label="0 stars">0</button><span class="sbs">${[1,2,3,4,5].map(i=>`<button class="sb${my!=null&&i<=my?' on':''}" type="button" data-rate="${id}" data-s="${i}" aria-pressed="${my===i}" aria-label="${plural(i,'star')}">★</button>`).join('')}</span><span class="lbl">${my==null?'Tap to rate':my+' / 5'}</span>`;
+ return `<article class="rc" aria-label="${esc(f.title)}">${pic}<div>
+  <h3>${f.url?`<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.title)}</a>`:esc(f.title)}</h3>
+  <div class="avg">${rs.length?`<b>★ ${avg.toFixed(1)}</b> average from ${plural(rs.length,'rating')}`:'No ratings yet'}</div>
+  <div class="rme"><div class="stars" role="group" aria-label="Your rating for ${esc(f.title)}">${stars}</div>
+   <textarea id="rn-${id}" data-note="${id}" maxlength="300" rows="2" aria-label="Your review of ${esc(f.title)} (optional)" placeholder="What did you think? (optional) e.g. I didn't like it because…">${esc(note)}</textarea>
+   <div class="rbtns"><button class="btn" type="button" data-savenote="${id}">Save</button>${me?`<button class="lnk" type="button" data-unrate="${id}">Remove my rating</button>`:''}<span class="rmsg" role="status">${esc(rateMsg[f.id]||'')}</span></div></div></div>
+  ${rs.length?`<div class="revs">${rs.map(r=>`<div class="rvw"><div class="who"><span>${esc(r.name||'Someone')}${r===me?' (you)':''}</span><span class="gold" aria-label="${plural(r.stars,'star')}">${starTxt(r.stars)}</span></div>${r.note?`<p>“${esc(r.note)}”</p>`:''}</div>`).join('')}</div>`:''}
+ </article>`}
+function renderRate(){
+ const on=isRate();$('rate-view').hidden=!on;if(!on)return;
+ const ae=document.activeElement,keep=ae&&ae.id&&ae.closest&&ae.closest('#rate-list')?ae.id:null,sel=keep&&ae.tagName==='TEXTAREA'?[ae.selectionStart,ae.selectionEnd]:null;
+ const list=rateList();
+ $('rate-list').innerHTML=list.length?list.map(rateCard).join(''):'<p class="empty">No films yet. Once someone votes on a showing, the film shows up here to rate.</p>';
+ if(keep){const el=document.getElementById(keep);if(el){el.focus({preventScroll:true});if(sel)el.setSelectionRange(sel[0],sel[1])}}}
+async function saveRating(id,stars){
+ if(!sb){rateMsg[id]='Ratings aren’t set up yet';renderRate();return}
+ if(!myName){askName();return}
+ const f=rateList().find(x=>x.id===id);if(!f)return;
+ const me=myRating(id);if(stars==null)stars=me?me.stars:null;
+ if(stars==null){rateMsg[id]='Pick 0 to 5 stars first';renderRate();return}
+ const note=(drafts[id]!=null?drafts[id]:(me?me.note:'')).trim().slice(0,300);
+ rateMsg[id]='Saving…';renderRate();
+ try{await ensureUser();
+  const {error}=await sb.from('ratings').upsert({user_id:uid,movie:id,title:f.title,name:myName,stars,note:note||null},{onConflict:'user_id,movie'});
+  if(error)throw error;
+  ratings=ratings.filter(r=>!(r.uid===uid&&r.movie===id));ratings.push({uid,movie:id,title:f.title,name:myName,stars,note,at:Date.now()});
+  delete drafts[id];rateMsg[id]='Saved'}
+ catch(e){console.warn(e);rateMsg[id]='Couldn’t save, try again'}
+ renderRate()}
+async function removeRating(id){
+ try{const {error}=await sb.from('ratings').delete().eq('user_id',uid).eq('movie',id);if(error)throw error;
+  ratings=ratings.filter(r=>!(r.uid===uid&&r.movie===id));delete drafts[id];rateMsg[id]='Removed'}
+ catch(e){console.warn(e);rateMsg[id]='Couldn’t remove it, try again'}
+ renderRate()}
 function renderReqs(){
  $('rq-upd').textContent=updated?'Showtimes up to date as of '+updated:'';
  const el=$('rq-list');
@@ -167,7 +219,7 @@ function renderReqs(){
   const mineR=r.user_id===uid;
   return `<div class="rq"><b>${esc(r.title)}</b><span class="st ${s.state==='added'&&mv?'ok':''}">${esc(mineR?'You':r.name)} · ${esc(txt)}</span>${mineR?`<button class="x" data-rm="${esc(String(r.id))}" aria-label="Remove request ${esc(r.title)}">Remove</button>`:''}</div>`}).join('')}
 function render(){renderMe();renderAllButMe()}
-function renderAllButMe(){renderAll();renderLeaders();renderTabs();renderPanel();renderSide();renderReqs()}
+function renderAllButMe(){renderAll();renderRate();renderLeaders();renderTabs();renderPanel();renderSide();renderReqs()}
 
 /* ---------- identity: anonymous Supabase user + typed name ---------- */
 async function ensureUser(){
@@ -214,6 +266,10 @@ async function loadVotes(){
  votes=(data||[]).map(r=>({id:r.id,name:typeof r.name==='string'?r.name.slice(0,40):'',p:clean(r.picks)}));
  const own=uid&&votes.find(v=>v.id===uid);
  if(own&&!dirty&&!saving){mine={...own.p};if(own.name&&!myName){myName=own.name;renderMe()}}}
+async function loadRatings(){
+ const {data,error}=await sb.from('ratings').select('user_id,movie,title,name,stars,note,updated_at').limit(5000);
+ if(error)throw error;
+ ratings=(data||[]).filter(r=>typeof r.movie==='string'&&Number.isInteger(r.stars)&&r.stars>=0&&r.stars<=5).map(r=>({uid:r.user_id,movie:r.movie,title:String(r.title||'').slice(0,120),name:String(r.name||'').slice(0,40),stars:r.stars,note:typeof r.note==='string'?r.note.slice(0,300):'',at:Date.parse(r.updated_at)||0}))}
 async function loadReqs(){
  const {data,error}=await sb.from('requests').select('id,user_id,name,title,url,created_at').order('created_at',{ascending:false}).limit(100);
  if(error)throw error;
@@ -227,6 +283,7 @@ async function loadPoll(fresh){
  const d=await r.json();
  updated=typeof d.updated==='string'?d.updated:'';
  reqStatus=d.requests&&typeof d.requests==='object'?d.requests:{};
+ RATED=(Array.isArray(d.rated)?d.rated:[]).filter(r=>r&&typeof r.id==='string'&&typeof r.title==='string').map(r=>({id:r.id,title:r.title.slice(0,120),url:typeof r.url==='string'&&r.url.startsWith('https://www.pathe.nl/')?r.url:'',poster:typeof r.poster==='string'&&r.poster.startsWith('https://media.pathe.nl/')?r.poster:''}));
  setMovies(d.movies)}
 /* after a request, re-read poll.json until the organiser's PC has handled it (usually within 2 minutes) */
 let watchT=null;
@@ -241,7 +298,7 @@ function watchRequest(id){
   else $('rq-msg').textContent='Not looked up yet; it will show up after the next check.'};
  watchT=setTimeout(tick,30000)}
 let reloadT={};
-function reloadSoon(what){clearTimeout(reloadT[what]);reloadT[what]=setTimeout(async()=>{try{await(what==='votes'?loadVotes():loadReqs());renderAllButMe();if(what!=='votes')watchPending()}catch(e){console.warn(e)}},300)}
+function reloadSoon(what){clearTimeout(reloadT[what]);reloadT[what]=setTimeout(async()=>{try{await(what==='votes'?loadVotes():what==='ratings'?loadRatings():loadReqs());renderAllButMe();if(what==='reqs')watchPending()}catch(e){console.warn(e)}},300)}
 /* someone else requested a movie: re-read poll.json on every open page until it's been handled */
 let pendT=null;
 function watchPending(){
@@ -257,7 +314,9 @@ document.addEventListener('submit',async e=>{
  if(e.target.id==='nmf'){e.preventDefault();const v=$('nm').value.trim().slice(0,40);if(!v)return;
   myName=v;editingName=false;try{localStorage.setItem('poll-name',v)}catch(x){}
   render();setStatus('Hi '+v+'! Tap the showings you can make');
-  if(uid&&votes.some(x=>x.id===uid))queueSave();return}
+  if(uid&&votes.some(x=>x.id===uid))queueSave();
+  if(uid&&ratings.some(r=>r.uid===uid&&r.name!==v)){for(const r of ratings)if(r.uid===uid)r.name=v;renderRate();sb.from('ratings').update({name:v}).eq('user_id',uid).then(({error})=>{if(error)console.warn(error)})}
+  return}
  if(e.target.id!=='rqf')return;
  e.preventDefault();const msg=$('rq-msg');
  const title=$('rq-title').value.trim(),url=$('rq-url').value.trim();
@@ -277,7 +336,11 @@ document.addEventListener('submit',async e=>{
  catch(err){msg.textContent=/10 open requests|full/.test(err&&err.message||'')?err.message+'.':'Couldn’t send the request, try again.'}});
 
 document.addEventListener('click',async e=>{
- const t=e.target.closest('[data-k],[data-tab],[data-f],[data-rm],#clear,#copy,#nm-edit');if(!t)return;
+ const t=e.target.closest('[data-k],[data-tab],[data-f],[data-rm],[data-rate],[data-savenote],[data-unrate],[data-back],#clear,#copy,#nm-edit');if(!t)return;
+ if(t.dataset.rate){saveRating(t.dataset.rate,+t.dataset.s);return}
+ if(t.dataset.savenote){saveRating(t.dataset.savenote,null);return}
+ if(t.dataset.unrate){removeRating(t.dataset.unrate);return}
+ if(t.dataset.back!==undefined){location.hash=cur||'';return}
  if(t.id==='nm-edit'){editingName=true;renderMe();$('nm').focus();return}
  if(t.dataset.k){toggle(t.dataset.k);return}
  if(t.dataset.tab){cur=t.dataset.tab;location.hash=cur;renderAllButMe();if(t.classList.contains('ld')||t.classList.contains('mc'))$('tabs').scrollIntoView({behavior:'smooth',block:'start'});return}
@@ -293,9 +356,10 @@ $('find').addEventListener('keydown',e=>{
  if(e.key==='Escape'){e.target.value='';renderAll();return}
  if(e.key!=='Enter')return;e.preventDefault();
  const first=$('all-list').querySelector('.mc');if(first)first.click()});
-$('all-back').addEventListener('click',()=>{location.hash=cur||''});
+document.addEventListener('input',e=>{const id=e.target.dataset&&e.target.dataset.note;if(id){drafts[id]=e.target.value;if(rateMsg[id]){rateMsg[id]='';const m=e.target.parentNode.querySelector('.rmsg');if(m)m.textContent=''}}});
 window.addEventListener('hashchange',()=>{const h=hashId();if(h&&h!==cur)cur=h;renderAllButMe();
- if(isAll()){window.scrollTo({top:$('all-view').getBoundingClientRect().top+scrollY-12});$('find').focus({preventScroll:true})}});
+ if(isAll()){window.scrollTo({top:$('all-view').getBoundingClientRect().top+scrollY-12});$('find').focus({preventScroll:true})}
+ if(isRate())window.scrollTo({top:$('rate-view').getBoundingClientRect().top+scrollY-12})});
 
 /* ---------- boot ---------- */
 render();
@@ -307,10 +371,12 @@ render();
  try{await Promise.all([loadVotes(),loadReqs()]);
   setStatus(myName?'Your picks save as you tap':'Add your name to start voting')}
  catch(e){console.warn(e);setStatus('Votes can’t be reached right now')}
+ try{await loadRatings()}catch(e){console.warn(e)}
  render();
  sb.channel('poll')
   .on('postgres_changes',{event:'*',schema:'public',table:'votes'},()=>reloadSoon('votes'))
   .on('postgres_changes',{event:'*',schema:'public',table:'requests'},()=>reloadSoon('reqs'))
+  .on('postgres_changes',{event:'*',schema:'public',table:'ratings'},()=>reloadSoon('ratings'))
   .subscribe();
 })();
 }
