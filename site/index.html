@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Red+Hat+Display:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261207e">
+<link rel="stylesheet" href="style.css?v=20261207f">
 </head>
 <body>
 <header class="band">
@@ -60,6 +60,22 @@
       <div class="mgrid" id="all-list"></div>
     </section>
     <section id="rate-view" hidden aria-label="Movies to rate">
+      <div class="rbar" id="rate-bar" hidden>
+        <div class="chips" id="rate-show" role="group" aria-label="Show">
+          <button class="chip" type="button" data-show="all" aria-pressed="true">All <span class="n"></span></button>
+          <button class="chip" type="button" data-show="todo" aria-pressed="false">To rate <span class="n"></span></button>
+          <button class="chip" type="button" data-show="done" aria-pressed="false">Rated by me <span class="n"></span></button>
+        </div>
+        <label class="sort" for="rate-sort"><span>Sort</span>
+          <select id="rate-sort">
+            <option value="az">A–Z</option>
+            <option value="high">Highest rated</option>
+            <option value="low">Lowest rated</option>
+            <option value="most">Most ratings</option>
+            <option value="new">Recently rated</option>
+          </select>
+        </label>
+      </div>
       <div class="rgrid" id="rate-list"></div>
     </section>
   </div>
@@ -94,6 +110,6 @@
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261207e"></script>
+<script src="app.js?v=20261207f"></script>
 </body>
 </html>

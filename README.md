@@ -31,5 +31,5 @@ pathe.nl blocks requests from cloud servers (GitHub Actions gets HTTP 403), so t
 - Showtimes are checked every hour from 07:00 to midnight and pushed when they change (the "up to date as of" time at least every 6 hours); new requests are picked up within a minute or two while the PC is on. A PC that is shut down (not asleep) can't be woken, so then it catches up on the next run.
 - Log: `logs/local_job.log`.
 - Remove a vote or request: Supabase → Table Editor → `votes` or `requests` → delete the row.
-- Rate page (`#rate`): a film gets on it once 2 different people have voted on it, and stays there after its showings end. Put a film there yourself with `python scripts/update.py --rate <pathe-slug>`, or take one off with `--unrate <pathe-slug>`; then commit and push `site/data/poll.json`.
+- Rate page (`#rate`): a film gets on it once 2 different people have voted on it, and stays there after its showings end. Put a film there yourself with `python scripts/update.py --rate <pathe-slug>`, or take one off with `--unrate <pathe-slug>`; then commit and push `site/data/poll.json`. Visitors can filter it (All / To rate / Rated by me) and sort it (A–Z, highest or lowest rated, most ratings, recently rated).
 - Add a film yourself: `python scripts/update.py --add <pathe-slug>` then commit and push `site/data/poll.json`.

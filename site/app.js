@@ -173,6 +173,20 @@ function rateList(){
  return [...L.values()].sort((a,b)=>a.title.localeCompare(b.title))}
 const starTxt=n=>'★'.repeat(n)+'☆'.repeat(5-n);
 const myRating=id=>uid?ratings.find(r=>r.uid===uid&&r.movie===id):null;
+/* Rate page controls: which movies to show (rateShow) and in what order (rateSort, remembered per browser).
+   The order is worked out when the page opens or a control changes and is then kept (rateOrder), so a card
+   doesn't jump or vanish while you are rating it; a movie that turns up later is added at the end. */
+const SORTS=['az','high','low','most','new'];
+let rateShow='all',rateSort='az',rateOrder=null,rateReady=false;
+try{const s=localStorage.getItem('poll-rate-sort');if(SORTS.includes(s))rateSort=s}catch(e){}
+function rateSorted(list){
+ const S={};for(const f of list)S[f.id]={n:0,t:0,at:0};
+ for(const r of ratings){const s=S[r.movie];if(s){s.n++;s.t+=r.stars;if(r.at>s.at)s.at=r.at}}
+ const n=f=>S[f.id].n,avg=f=>S[f.id].t/S[f.id].n,az=(a,b)=>a.title.localeCompare(b.title);
+ const rated=dir=>(a,b)=>!n(a)-!n(b)||(n(a)?dir*(avg(b)-avg(a))||n(b)-n(a):0)||az(a,b);  // unrated movies last either way
+ const by={az,high:rated(1),low:rated(-1),most:(a,b)=>n(b)-n(a)||az(a,b),new:(a,b)=>S[b.id].at-S[a.id].at||az(a,b)};
+ return [...list].sort(by[rateSort])}
+function setRateSort(v){if(!SORTS.includes(v))return;rateSort=v;rateOrder=null;try{localStorage.setItem('poll-rate-sort',v)}catch(e){}renderRate()}
 function rateCard(f){
  const rs=ratings.filter(r=>r.movie===f.id).sort((a,b)=>b.stars-a.stars||b.at-a.at),me=myRating(f.id);
  const avg=rs.length?rs.reduce((t,r)=>t+r.stars,0)/rs.length:0,my=me?me.stars:null;
@@ -195,8 +209,15 @@ function renderRate(){
  document.title=on?'Rate the movies · Movie Night Poll':'Movie Night Poll';
  if(!on)return;
  const ae=document.activeElement,keep=ae&&ae.id&&ae.closest&&ae.closest('#rate-list')?ae.id:null,sel=keep&&ae.tagName==='TEXTAREA'?[ae.selectionStart,ae.selectionEnd]:null;
- const list=rateList();
- $('rate-list').innerHTML=list.length?list.map(rateCard).join(''):'<p class="empty">No movies to rate yet.</p>';
+ const all=rateList(),byId=new Map(all.map(f=>[f.id,f])),done=new Set(uid?ratings.filter(r=>r.uid===uid&&byId.has(r.movie)).map(r=>r.movie):[]);
+ const pass=f=>rateShow==='all'||(rateShow==='done')===done.has(f.id);
+ if(!rateOrder||!rateReady)rateOrder=rateSorted(all.filter(pass)).map(f=>f.id);
+ else rateOrder=[...rateOrder.filter(id=>byId.has(id)),...all.filter(f=>pass(f)&&!rateOrder.includes(f.id)).map(f=>f.id)];
+ const list=rateOrder.map(id=>byId.get(id)),count={all:all.length,todo:all.length-done.size,done:done.size};
+ $('rate-bar').hidden=all.length<2;
+ for(const b of $('rate-show').children){b.setAttribute('aria-pressed',b.dataset.show===rateShow);b.lastElementChild.textContent=count[b.dataset.show]}
+ if($('rate-sort').value!==rateSort)$('rate-sort').value=rateSort;
+ $('rate-list').innerHTML=list.length?list.map(rateCard).join(''):`<p class="empty">${!all.length?'No movies to rate yet.':rateShow==='todo'?'You’ve rated them all.':'You haven’t rated anything yet.'}</p>`;
  if(keep){const el=document.getElementById(keep);if(el){el.focus({preventScroll:true});if(sel)el.setSelectionRange(sel[0],sel[1])}}}
 async function saveRating(id,stars){
  if(!sb){rateMsg[id]='Ratings aren’t set up yet';renderRate();return}
@@ -347,10 +368,11 @@ document.addEventListener('submit',async e=>{
  catch(err){msg.textContent=/10 open requests|full/.test(err&&err.message||'')?err.message+'.':'Couldn’t send the request, try again.'}});
 
 document.addEventListener('click',async e=>{
- const t=e.target.closest('[data-k],[data-tab],[data-f],[data-rm],[data-rate],[data-savenote],[data-unrate],[data-back],#clear,#copy,#nm-edit');if(!t)return;
+ const t=e.target.closest('[data-k],[data-tab],[data-f],[data-rm],[data-rate],[data-savenote],[data-unrate],[data-show],[data-back],#clear,#copy,#nm-edit');if(!t)return;
  if(t.dataset.rate){saveRating(t.dataset.rate,+t.dataset.s);return}
  if(t.dataset.savenote){saveRating(t.dataset.savenote,null);return}
  if(t.dataset.unrate){removeRating(t.dataset.unrate);return}
+ if(t.dataset.show){rateShow=t.dataset.show;rateOrder=null;renderRate();return}
  if(t.dataset.back!==undefined){e.preventDefault();location.hash=cur||'';if(t.id==='nav-poll')window.scrollTo({top:0});return}
  if(t.id==='nm-edit'){editingName=true;renderMe();$('nm').focus();return}
  if(t.dataset.k){toggle(t.dataset.k);return}
@@ -367,8 +389,9 @@ $('find').addEventListener('keydown',e=>{
  if(e.key==='Escape'){e.target.value='';renderAll();return}
  if(e.key!=='Enter')return;e.preventDefault();
  const first=$('all-list').querySelector('.mc');if(first)first.click()});
+$('rate-sort').addEventListener('change',e=>setRateSort(e.target.value));
 document.addEventListener('input',e=>{const id=e.target.dataset&&e.target.dataset.note;if(id){drafts[id]=e.target.value;if(rateMsg[id]){rateMsg[id]='';const m=e.target.parentNode.querySelector('.rmsg');if(m)m.textContent=''}}});
-window.addEventListener('hashchange',()=>{const h=hashId();if(h&&h!==cur)cur=h;renderAllButMe();
+window.addEventListener('hashchange',()=>{const h=hashId();if(h&&h!==cur)cur=h;rateOrder=null;renderAllButMe();
  if(isAll()){window.scrollTo({top:$('all-view').getBoundingClientRect().top+scrollY-12});$('find').focus({preventScroll:true})}
  if(isRate())window.scrollTo({top:0});
  if(IDLE.includes($('status').lastElementChild.textContent))setStatus(idleStatus());
@@ -379,13 +402,13 @@ render();
 (async()=>{
  try{await loadPoll(false);loaded=true}
  catch(e){console.warn(e);loaded=true;setStatus('Couldn’t load the movies')}
- if(!sb){render();setStatus(configured?'':'Voting isn’t set up yet: showings only');return}
+ if(!sb){rateReady=true;render();setStatus(configured?'':'Voting isn’t set up yet: showings only');return}
  try{const {data:{session}}=await sb.auth.getSession();if(session)uid=session.user.id}catch(e){}
  try{await Promise.all([loadVotes(),loadReqs()]);
   setStatus(idleStatus())}
  catch(e){console.warn(e);setStatus('Couldn’t load the votes')}
  try{await loadRatings()}catch(e){console.warn(e)}
- render();
+ rateReady=true;render();
  sb.channel('poll')
   .on('postgres_changes',{event:'*',schema:'public',table:'votes'},()=>reloadSoon('votes'))
   .on('postgres_changes',{event:'*',schema:'public',table:'requests'},()=>reloadSoon('reqs'))

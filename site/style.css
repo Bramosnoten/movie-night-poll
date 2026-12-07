@@ -226,6 +226,14 @@ input:focus-visible,textarea:focus-visible{outline-offset:0;border-color:var(--r
 .mc.pk::before{content:"";position:absolute;left:var(--s8);top:var(--s12);bottom:var(--s12);width:3px;border-radius:var(--rp);background:var(--red2)}
 
 /* ========== 9. Rate ========== */
+/* toolbar: which movies to show (chips with a count) and their order (menu) */
+.rbar{display:flex;align-items:center;justify-content:space-between;gap:var(--s8) var(--s16);flex-wrap:wrap;margin-bottom:var(--s16)}
+.rbar .chips{margin:0}
+.chip .n{color:var(--mut);font-weight:500;font-variant-numeric:tabular-nums}
+.chip[aria-pressed=true] .n{color:inherit;opacity:.75}
+.sort{position:relative;display:flex;align-items:center;gap:var(--s8);font-size:var(--fs-3);font-weight:500}
+.sort::after{content:"";position:absolute;right:var(--s16);top:50%;width:10px;height:6px;margin-top:-3px;background:var(--mut);pointer-events:none;clip-path:polygon(0 0,100% 0,50% 100%)}
+select{appearance:none;-webkit-appearance:none;min-height:var(--ctl);padding:0 calc(var(--s16) + 18px) 0 var(--s16);border:1px solid var(--line);border-radius:var(--rp);background:var(--card);color:var(--ink);font:500 var(--fs-in)/1 var(--ff-t);cursor:pointer}
 .rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:var(--s12);align-items:start}
 .rc{display:grid;grid-template-columns:84px minmax(0,1fr);gap:var(--s4) var(--s16);padding:var(--s16);border:1px solid var(--line);border-radius:var(--r3);background:var(--card);box-shadow:var(--e1)}
 .rc .ph{display:grid;place-items:center;width:84px;aspect-ratio:2/3;object-fit:cover;border-radius:var(--r1);background:var(--soft);color:var(--mut);font:700 var(--fs-6) var(--ff-d)}
@@ -296,7 +304,7 @@ footer p:last-child{margin-bottom:0}
   .me .btn:hover{border-color:var(--hero-ink);box-shadow:0 6px 16px -8px var(--hero-ink)}
   .lnk:hover,.x:hover{text-decoration-thickness:2px}
   .x:hover{color:var(--ink);text-decoration:underline}
-  input:hover,textarea:hover{border-color:var(--mut)}
+  input:hover,textarea:hover,select:hover{border-color:var(--mut)}
   .me input:hover{border-color:var(--hero-mut)}
   .sbs:hover .sb{color:var(--gold);-webkit-text-fill-color:currentcolor}
   .sbs .sb:hover~.sb{color:var(--star-off);-webkit-text-fill-color:transparent}
@@ -346,6 +354,7 @@ footer p:last-child{margin-bottom:0}
   .day>div:first-child{position:sticky;top:0;z-index:1;display:flex;align-items:baseline;gap:var(--s8);padding:var(--s8) 0;background:var(--bg)}
   .dd{font-size:var(--fs-5)}
   .dw{margin:0}
+  .rbar .chip{padding:0 var(--s12)}
   .rc{grid-template-columns:64px minmax(0,1fr);gap:var(--s4) var(--s12)}
   .rc .ph{width:64px}
   .sb{width:34px}
