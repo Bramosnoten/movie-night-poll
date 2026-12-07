@@ -13,9 +13,11 @@ last showing has passed. Requested and seeded films stay as long as Pathé lists
 Run locally:  python scripts/update.py
 Seed a list:  python scripts/update.py --add avengers-doomsday-48093 dune-part-three-49620
 Rate page:    python scripts/update.py --rate verity-50915
+              python scripts/update.py --unrate arrival-38080
 
-"rated" lists the films on the site's Rate page: every film anyone voted on or rated, plus
-films added with --rate. It only grows, so films stay rateable after their showings end.
+"rated" lists the films on the site's Rate page: films added with --rate, every film that at
+least MIN_VOTERS different people voted on, and every film that already has a rating. Films
+stay on it after their showings end; --unrate takes one off (it returns if it still qualifies).
 """
 import argparse
 import datetime as dt
@@ -92,13 +94,23 @@ def fetch_requests():
 SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,119}")
 
 
-def update_rated(old_rated, extra, movies, today):
-    """Keep the Rate page list: old entries, plus films with votes or ratings, plus --rate slugs."""
+MIN_VOTERS = 2  # a film gets on the Rate page once this many different people voted on it (same number in site/app.js)
+
+
+def update_rated(old_rated, extra, drop, movies, today):
+    """Keep the Rate page list: old entries (minus --unrate), plus --rate slugs, films that
+    MIN_VOTERS people voted on, and films that already have a rating."""
     rated = {r["id"]: r for r in old_rated if isinstance(r, dict) and isinstance(r.get("id"), str)}
+    for slug in drop:
+        if rated.pop(slug, None):
+            print(f"rate page: removed {slug}")
     want = list(extra)
     try:
-        for row in fetch_rows("votes", "select=picks&limit=1000"):
-            want += [k.split("|")[0] for k in (row.get("picks") or {})]
+        voters = {}
+        for row in fetch_rows("votes", "select=picks&limit=1000"):  # one row per person
+            for slug in {k.split("|")[0] for k in (row.get("picks") or {})}:
+                voters[slug] = voters.get(slug, 0) + 1
+        want += [slug for slug, n in voters.items() if n >= MIN_VOTERS]
         for row in fetch_rows("ratings", "select=movie&limit=5000"):
             want.append(str(row.get("movie") or ""))
     except Exception as e:
@@ -193,6 +205,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--add", nargs="*", default=[], help="Pathé slugs to add to the poll")
     ap.add_argument("--rate", nargs="*", default=[], help="Pathé slugs to put on the Rate page")
+    ap.add_argument("--unrate", nargs="*", default=[], help="Pathé slugs to take off the Rate page")
     a = ap.parse_args()
     try:
         from zoneinfo import ZoneInfo
@@ -257,7 +270,7 @@ def main():
             continue
         movies.append(m)
 
-    rated = update_rated(old.get("rated") or [], a.rate, movies, today)
+    rated = update_rated(old.get("rated") or [], a.rate, a.unrate, movies, today)
     out = {"updated": now, "movies": movies, "requests": outcomes, "rated": rated}
     DATA.parent.mkdir(parents=True, exist_ok=True)
     DATA.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf8")

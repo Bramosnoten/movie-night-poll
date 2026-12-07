@@ -154,13 +154,16 @@ function renderSide(){
   return `<div class="row"><span class="rn">${esc(nm(v))}</span><span class="rs">${esc(note)}</span></div>`}).join(''):'<p class="empty">No one yet.</p>'}</div>`;
  html+=`<div class="box"><h3>My votes</h3><div class="btns"><button class="btn" id="clear">Clear my votes here</button><button class="btn" id="copy">Copy all my votes</button></div>${outText?`<pre>${esc(outText)}</pre>`:''}</div>`;
  el.innerHTML=html}
-/* ---------- Rate page: every film anyone voted on (kept in poll.json's "rated" list by the
-   organiser's PC, so films stay after their showings end) plus anything already rated ---------- */
+/* ---------- Rate page: the films in poll.json's "rated" list (kept by the organiser's PC, so films
+   stay after their showings end), plus any film RATE_VOTERS different people have voted on, plus
+   anything already rated ---------- */
+const RATE_VOTERS=2;  // same number as MIN_VOTERS in scripts/update.py
 function rateList(){
  const L=new Map();
  for(const r of RATED)L.set(r.id,{...r});
- const voted=new Set();for(const v of votes)for(const k of Object.keys(v.p))voted.add(k.split('|')[0]);for(const k of Object.keys(mine))voted.add(k.split('|')[0]);
- for(const id of voted){if(L.has(id))continue;const m=M.find(x=>x.id===id);if(m)L.set(id,{id,title:m.title,url:m.url,poster:''})}
+ const n={},count=p=>{for(const id of new Set(Object.keys(p).map(k=>k.split('|')[0])))n[id]=(n[id]||0)+1};
+ for(const v of votes)if(v.id!==uid)count(v.p);count(mine);  // people per movie, counting your own unsaved taps
+ for(const [id,c] of Object.entries(n)){if(c<RATE_VOTERS||L.has(id))continue;const m=M.find(x=>x.id===id);if(m)L.set(id,{id,title:m.title,url:m.url,poster:''})}
  for(const r of ratings)if(!L.has(r.movie)&&r.title)L.set(r.movie,{id:r.movie,title:r.title,url:'',poster:''});
  return [...L.values()].sort((a,b)=>a.title.localeCompare(b.title))}
 const starTxt=n=>'★'.repeat(n)+'☆'.repeat(5-n);
