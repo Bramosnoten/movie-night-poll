@@ -144,21 +144,30 @@ function metaLine(m){const bits=[];if(m.runtime)bits.push(Math.floor(m.runtime/6
  const by=reqBy(m.id);
  if(by.length)bits.push('requested by '+by.join(', '));
  return bits.join(' · ')}
+const dayF={};  // schedule: the date picked per movie ('' or missing = all dates)
 function renderPanel(){
  const p=$('panel');
  if(!M.length){p.innerHTML=`<p class="empty">${loaded?'No movies in the poll yet. Request one below.':'Loading movies…'}</p>`;return}
  const m=M.find(x=>x.id===cur)||M[0];
- const head=`<div class="mh"><h2>${esc(m.title)}</h2><span class="meta">${esc(metaLine(m))}${m.url||m.imdb?` · <span class="lks">${[m.url?`<a href="${esc(m.url)}" target="_blank" rel="noopener">pathe.nl</a>`:'',imdbLink(m.imdb)].filter(Boolean).join(' · ')}</span>`:''}</span></div>`;
+ const head=`<div class="mh">${posterTag(m)}<div class="mhx"><h2>${esc(m.title)}</h2><span class="meta">${esc(metaLine(m))}${m.url||m.imdb?` · <span class="lks">${[m.url?`<a href="${esc(m.url)}" target="_blank" rel="noopener">pathe.nl</a>`:'',imdbLink(m.imdb)].filter(Boolean).join(' · ')}</span>`:''}</span></div></div>`;
  if(m.upcoming){const on=!!mine[m.id+'|in'];
   p.innerHTML=head+`<div class="soon"><h3>No showings yet</h3><p>Dutch release: ${esc(longDate(m.release))}. Showings appear here as soon as Pathé adds them.</p>
   <div class="btns"><button class="btn ${on?'on':''}" data-k="${esc(m.id)}|in" aria-pressed="${on}">${on?'✓ I’m in':'Count me in'}</button></div></div>`;return}
  const T=tally(m.id),max=Math.max(0,...Object.values(T).map(e=>e.score));
  const fs=[...new Set(BYM[m.id].map(s=>s.f))],fl=filt[m.id]||'';
  const chips=fs.length>1?`<div class="chips" aria-label="Filter by format"><button class="chip" data-f="" aria-pressed="${!fl}">All formats</button>${fs.map(f=>`<button class="chip" data-f="${esc(f)}" aria-pressed="${fl===f}"><span class="dot" style="--c:var(${fmtVar(f)})"></span>${esc(fmtName(f))}</button>`).join('')}</div>`:'';
- const dates=[...new Set(BYM[m.id].map(s=>s.d))];
- const days=dates.map(d=>{const list=BYM[m.id].filter(s=>s.d===d&&(!fl||s.f===fl));if(!list.length)return'';
+ const shown=BYM[m.id].filter(s=>!fl||s.f===fl),dates=[...new Set(shown.map(s=>s.d))];
+ /* date strip: one cell per day with showings (in the chosen format); a tap shows only that day, a second tap all days again */
+ let dy=dayF[m.id]||'';if(dy&&!dates.includes(dy)){dy='';delete dayF[m.id]}
+ const cell=d=>{const dt=dObj(d);return `<button class="dc" type="button" data-day="${d}" aria-pressed="${dy===d}" aria-label="${esc(wd(d)+' '+longDate(d))}"><small>${d===today?'Today':esc(wd(d))}</small><b>${dt.getDate()}</b><small>${MON[dt.getMonth()]}</small></button>`};
+ const strip=dates.length>2?`<div class="dstrip" role="group" aria-label="Pick a date"><button class="dc" type="button" data-day="" aria-pressed="${!dy}"><b>All</b><small>dates</small></button>${dates.map(cell).join('')}</div>`:'';
+ const days=dates.filter(d=>!dy||d===dy).map(d=>{const list=shown.filter(s=>s.d===d);
   const dt=dObj(d);return `<div class="day"><div><div class="dd">${dt.getDate()}</div><div class="dw">${esc(wd(d))} ${MON[dt.getMonth()]}</div></div><div class="tks">${list.map(s=>ticket(s,T,max)).join('')}</div></div>`}).join('');
- p.innerHTML=head+chips+(days||'<p class="empty">No showings in this format.</p>')}
+ const old=p.dataset.m===m.id&&p.querySelector('.dstrip'),x=old?old.scrollLeft:0;p.dataset.m=m.id;
+ p.innerHTML=head+strip+chips+(days||'<p class="empty">No showings in this format.</p>');
+ const st=p.querySelector('.dstrip'),on=st&&st.querySelector('[aria-pressed="true"]');
+ if(st){st.scrollLeft=x;const l=on.offsetLeft-st.offsetLeft,r=l+on.offsetWidth;  // keep the strip where it was, with the picked date in view
+  if(l<st.scrollLeft)st.scrollLeft=l-8;else if(r>st.scrollLeft+st.clientWidth)st.scrollLeft=r-st.clientWidth+8}}
 function renderSide(){
  const el=$('side'),m=M.find(x=>x.id===cur);
  if(!m){el.innerHTML='';return}
@@ -380,7 +389,7 @@ document.addEventListener('submit',async e=>{
  catch(err){msg.textContent=/10 open requests|full/.test(err&&err.message||'')?err.message+'.':'Couldn’t send the request, try again.'}});
 
 document.addEventListener('click',async e=>{
- const t=e.target.closest('[data-k],[data-tab],[data-f],[data-rm],[data-rate],[data-savenote],[data-unrate],[data-show],[data-back],#clear,#copy,#nm-edit');if(!t)return;
+ const t=e.target.closest('[data-k],[data-tab],[data-f],[data-day],[data-rm],[data-rate],[data-savenote],[data-unrate],[data-show],[data-back],#clear,#copy,#nm-edit');if(!t)return;
  if(t.dataset.rate){saveRating(t.dataset.rate,+t.dataset.s);return}
  if(t.dataset.savenote){saveRating(t.dataset.savenote,null);return}
  if(t.dataset.unrate){removeRating(t.dataset.unrate);return}
@@ -390,6 +399,7 @@ document.addEventListener('click',async e=>{
  if(t.dataset.k){toggle(t.dataset.k);return}
  if(t.dataset.tab){cur=t.dataset.tab;location.hash=cur;renderAllButMe();if(t.classList.contains('ld')||t.classList.contains('mc'))$('tabs').scrollIntoView({behavior:'smooth',block:'start'});return}
  if(t.dataset.f!==undefined){filt[cur]=t.dataset.f;renderPanel();return}
+ if(t.dataset.day!==undefined){dayF[cur]=dayF[cur]===t.dataset.day?'':t.dataset.day;renderPanel();return}
  if(t.dataset.rm){try{const {error}=await sb.from('requests').delete().eq('id',t.dataset.rm);if(error)throw error;await loadReqs();renderAllButMe()}catch(err){$('rq-msg').textContent='Couldn’t remove it, try again.'}return}
  if(t.id==='clear'){if(!myName){askName();return}for(const k of Object.keys(mine))if(k.startsWith(cur+'|'))delete mine[k];renderAllButMe();queueSave();return}
  if(t.id==='copy')copyPicks()});

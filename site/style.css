@@ -146,13 +146,24 @@ h1{font-size:var(--fs-7);font-weight:800;letter-spacing:-.03em}
 
 /* ========== 5. Schedule panel ========== */
 .main{display:grid;grid-template-columns:minmax(0,1fr) 304px;gap:clamp(24px,2.5vw,32px);align-items:start}
-.mh{display:flex;flex-wrap:wrap;gap:var(--s4) var(--s16);align-items:baseline;justify-content:space-between;margin-bottom:var(--s12)}
+/* film header: poster, then the title with its meta line underneath */
+.mh{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:var(--s16);margin-bottom:var(--s12)}
+.mh .ph{display:grid;place-items:center;width:72px;aspect-ratio:3/4;object-fit:cover;border-radius:var(--r1);background:var(--soft);color:var(--mut);font:700 var(--fs-6) var(--ff-d);box-shadow:var(--e1)}
+.mh .mhx{display:grid;gap:var(--s4);min-width:0}
 .mh h2{font-size:var(--fs-6)}
 .mh .lks{white-space:nowrap}  /* the pathe.nl and IMDb links stay together when the line wraps */
 .chips{display:flex;flex-wrap:wrap;gap:var(--s8);margin:var(--s8) 0 var(--s16)}
 .chip{flex:none;display:inline-flex;align-items:center;gap:var(--s8);min-height:var(--ctl);padding:0 var(--s16);border:1px solid var(--line);border-radius:var(--rp);background:var(--card);color:var(--ink);font:500 var(--fs-3)/1 var(--ff-t);white-space:nowrap;cursor:pointer}
 .chip[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg);font-weight:600}
 .chip[aria-pressed=true] .dot{box-shadow:0 0 0 2px var(--bg)}
+/* date strip above the schedule: one cell per day (weekday, day, month); the picked day is filled */
+.dstrip{display:flex;flex-wrap:wrap;gap:var(--s6);margin:var(--s8) 0 var(--s12)}
+.dstrip+.chips{margin-top:0}
+.dc{flex:none;display:grid;align-content:center;justify-items:center;gap:1px;width:52px;min-height:60px;padding:var(--s4) 0;border:1px solid var(--line);border-radius:var(--r2);background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.dc small{font-size:var(--fs-1);line-height:1.25;color:var(--mut)}
+.dc b{font:700 var(--fs-4)/1.15 var(--ff-d);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.dc[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.dc[aria-pressed=true] small{color:inherit;opacity:.75}
 .day{display:grid;grid-template-columns:64px minmax(0,1fr);gap:var(--s16);padding:var(--s16) 0;border-top:1px solid var(--line)}
 .dd{font:700 var(--fs-6)/1 var(--ff-d);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .dw{margin-top:var(--s4);font-size:var(--fs-1);font-weight:600;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;color:var(--mut)}
@@ -299,13 +310,13 @@ footer p:last-child{margin-bottom:0}
   a:hover{color:var(--red2)}
   .allbtn:hover{color:var(--on-red)}
   .rc h3 a:hover{text-decoration:underline}
-  .arr:hover:not(:disabled),.chip:hover,.btn:hover,.rz:hover::before{border-color:var(--mut)}
+  .arr:hover:not(:disabled),.chip:hover,.dc:hover,.btn:hover,.rz:hover::before{border-color:var(--mut)}
   .tk:hover,.mc:hover{border-color:var(--mut);background:var(--raise);box-shadow:var(--e2)}
   .mc.pk:hover{box-shadow:inset 3px 0 0 var(--red2),var(--e2)}
   .tk.can:hover{border-color:var(--red2);background:var(--tint);box-shadow:inset 0 0 0 1px var(--red2),var(--e2)}
   .tk.fav:hover{border-color:var(--red);background:var(--red)}
   .allbtn:hover,.btn.pri:hover,.btn.on:hover{border-color:var(--red);box-shadow:0 6px 16px -6px var(--red)}
-  .chip[aria-pressed=true]:hover{border-color:var(--ink)}
+  .chip[aria-pressed=true]:hover,.dc[aria-pressed=true]:hover{border-color:var(--ink)}
   .me .btn:hover{border-color:var(--hero-ink);box-shadow:0 6px 16px -8px var(--hero-ink)}
   .lnk:hover,.x:hover{text-decoration-thickness:2px}
   .x:hover{color:var(--ink);text-decoration:underline}
@@ -314,11 +325,11 @@ footer p:last-child{margin-bottom:0}
   .sbs:hover .sb{color:var(--gold);-webkit-text-fill-color:currentcolor}
   .sbs .sb:hover~.sb{color:var(--star-off);-webkit-text-fill-color:transparent}
 }
-.tk:active,.btn:active,.chip:active,.ld:active,.mc:active,.allbtn:active,.arr:active:not(:disabled){filter:brightness(.96)}
+.tk:active,.btn:active,.chip:active,.dc:active,.ld:active,.mc:active,.allbtn:active,.arr:active:not(:disabled){filter:brightness(.96)}
 .nav a:active{background:var(--hero-card)}
 @media(prefers-reduced-motion:no-preference){
   .tabs{scroll-behavior:smooth}
-  .tk,.btn,.chip,.tab,.tab::before,.ld,.mc,.arr,.allbtn,.lnk,.x,.sb,.rz,.rz::before,.nav a::after,input,textarea,a{transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease,transform .12s ease,opacity .16s ease}
+  .tk,.btn,.chip,.dc,.tab,.tab::before,.ld,.mc,.arr,.allbtn,.lnk,.x,.sb,.rz,.rz::before,.nav a::after,input,textarea,a{transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease,transform .12s ease,opacity .16s ease}
   .bar{transition:width .35s ease}
   .tk:active,.btn:active,.chip:active,.ld:active,.mc:active,.allbtn:active,.arr:active:not(:disabled){transform:scale(.98)}
 }
@@ -353,12 +364,14 @@ footer p:last-child{margin-bottom:0}
   .tabs{flex:1 1 100%;min-width:100%}
   .tab{max-width:calc(100vw - 2*var(--gut) - 2*var(--s4));overflow:hidden;text-overflow:ellipsis}
   /* schedule: format filter scrolls sideways, date label sticks while its tickets scroll */
-  #panel>.chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:calc(-1*var(--gut));padding:var(--s4) var(--gut)}
-  #panel>.chips::-webkit-scrollbar{display:none}
+  #panel>.chips,.dstrip{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:calc(-1*var(--gut));padding:var(--s4) var(--gut)}
+  #panel>.chips::-webkit-scrollbar,.dstrip::-webkit-scrollbar{display:none}
   .day{grid-template-columns:minmax(0,1fr);gap:var(--s4);padding:var(--s8) 0 var(--s16)}
   .day>div:first-child{position:sticky;top:0;z-index:1;display:flex;align-items:baseline;gap:var(--s8);padding:var(--s8) 0;background:var(--bg)}
   .dd{font-size:var(--fs-5)}
   .dw{margin:0}
+  .mh{gap:var(--s12)}
+  .mh .ph{width:56px}
   .rbar .chip{padding:0 var(--s12)}
   .rc{grid-template-columns:64px minmax(0,1fr);gap:var(--s4) var(--s12)}
   .rc .ph{width:64px}
