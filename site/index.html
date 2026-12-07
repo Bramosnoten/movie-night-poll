@@ -4,23 +4,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Movie Night Poll</title>
-<meta name="description" content="Pick the showings you can make at Pathé Zwolle and see what the group prefers.">
+<meta name="description" content="Vote for the showings you can make at Pathé Zwolle and see what the group prefers.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Red+Hat+Display:wght@700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=20261207">
 </head>
 <body>
 <header class="band">
   <div class="wrap">
+    <nav class="nav" aria-label="Pages">
+      <a href="#" id="nav-poll" data-back aria-current="page">Vote</a>
+      <a href="#rate" id="nav-rate">★ Rate movies</a>
+    </nav>
     <div class="top">
-      <div>
+      <div id="hero-poll">
         <h1>Movie night at Pathé Zwolle</h1>
-        <p class="lede">Tap every showing you could make. Tap again to make it your favourite (★), a third time to clear it. Everyone's picks add up live.</p>
+        <p class="lede">Tap the showings you can make. Tap again for your favourite ★.</p>
+      </div>
+      <div id="hero-rate" hidden>
+        <h1>Rate the movies</h1>
       </div>
       <div class="hr">
         <div class="me" id="me"></div>
-        <span class="status" id="status" role="status"><i></i><span>Loading movies…</span></span>
+        <span class="status" id="status" role="status"><i></i><span>Loading…</span></span>
       </div>
     </div>
     <div class="leaders" id="leaders"></div>
@@ -32,13 +39,12 @@
     <div id="poll-view">
     <div class="tabbar">
       <button class="arr" id="tabs-prev" type="button" aria-label="Scroll movies left" hidden>‹</button>
-      <nav class="tabs" id="tabs" role="tablist" aria-label="Popular movies"></nav>
+      <nav class="tabs" id="tabs" role="tablist" aria-label="Movies"></nav>
       <button class="arr" id="tabs-next" type="button" aria-label="Scroll movies right" hidden>›</button>
       <a class="allbtn" id="all-link" href="#all">All movies →</a>
-      <a class="allbtn ratebtn" href="#rate">★ Rate</a>
     </div>
     <div class="main">
-      <section id="panel" aria-live="polite"><p class="empty">Loading the schedule…</p></section>
+      <section id="panel" aria-live="polite"><p class="empty">Loading movies…</p></section>
       <aside id="side"></aside>
     </div>
     </div>
@@ -53,12 +59,7 @@
       </div>
       <div class="mgrid" id="all-list"></div>
     </section>
-    <section id="rate-view" hidden aria-labelledby="rate-h">
-      <div class="allhead">
-        <h2 id="rate-h">Rate the movies</h2>
-        <button class="lnk" type="button" data-back>← Back to the poll</button>
-      </div>
-      <p class="meta rate-intro">Give every film you've seen 0 to 5 stars, and add a few words if you like. Everyone sees your name next to your rating. Films show up here once someone has voted on them.</p>
+    <section id="rate-view" hidden aria-label="Movies to rate">
       <div class="rgrid" id="rate-list"></div>
     </section>
   </div>
@@ -67,18 +68,18 @@
 <section class="band req" id="request">
   <div class="wrap reqg">
     <div>
-      <h2>Add a movie that's coming out</h2>
-      <p>Request any film and it's looked up at Pathé Zwolle, usually within a minute or two, and checked again every hour. It then appears here as a new tab for everyone: with showtimes if Pathé has them, or with "count me in" and format votes until it does.</p>
+      <h2>Request a movie that’s coming out</h2>
+      <p>It’s looked up on pathe.nl and usually added within a few minutes.</p>
       <form id="rqf" autocomplete="off">
-        <label for="rq-title">Movie title<input id="rq-title" name="title" maxlength="120" required placeholder="e.g. Toy Story 5"></label>
-        <label for="rq-url"><b>Pathé link <span>(optional, helps find the right film)</span></b><input id="rq-url" name="url" maxlength="300" inputmode="url" placeholder="https://www.pathe.nl/nl/films/…"></label>
+        <label for="rq-title">Movie title<input id="rq-title" name="title" maxlength="120" required></label>
+        <label for="rq-url"><b>Pathé link <span>(optional, helps find the right movie)</span></b><input id="rq-url" name="url" maxlength="300" inputmode="url" placeholder="https://www.pathe.nl/nl/films/…"></label>
         <div class="btns"><button class="btn pri" type="submit">Request movie</button></div>
         <p class="msg" id="rq-msg" role="status"></p>
       </form>
     </div>
     <div>
-      <h3 style="font-size:24px;margin-bottom:6px">Requests</h3>
-      <p class="meta" id="rq-upd" style="margin:0 0 8px"></p>
+      <h3>Requests</h3>
+      <p class="meta" id="rq-upd"></p>
       <div id="rq-list"><p class="empty">No requests yet.</p></div>
     </div>
   </div>
@@ -86,13 +87,13 @@
 
 <footer class="band">
   <div class="wrap">
-    <p>Showtimes come from pathe.nl and are checked for changes every hour during the day. Check Pathé before booking, as times can change. This page is a private group poll, not a Pathé site.</p>
-    <p>Everyone with the link sees each voter's name, picks and requests. Your picks are tied to this browser; use the same device to change them later.</p>
+    <p>Showings come from pathe.nl and can change, so check Pathé before booking. This is a private group poll, not a Pathé site.</p>
+    <p>Everyone with the link sees your name, votes, requests and ratings. Your votes are tied to this browser, so use the same device to change them.</p>
   </div>
 </footer>
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=20261207"></script>
 </body>
 </html>
