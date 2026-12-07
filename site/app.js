@@ -3,7 +3,11 @@ const F={'4D3':['4DX 3D','--c4'],'4DX':['4DX','--c4'],'DA':['Dolby Atmos','--cA'
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
-const today=(()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())})();
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+let today='',nowHM='',weekEnd='';  // the visitor's clock; refreshed every half minute (see the timer near loadPoll)
+function clock(){const d=new Date();today=ymd(d);nowHM=pad(d.getHours())+':'+pad(d.getMinutes());d.setDate(d.getDate()+7);weekEnd=ymd(d)}
+clock();
+const ahead=s=>s.d>today||(s.d===today&&s.t>nowHM);  // a showing counts until its start time
 const dObj=ds=>{const [y,m,d]=ds.split('-').map(Number);return new Date(y,m-1,d)};
 const wd=ds=>dObj(ds).toLocaleDateString('en-GB',{weekday:'short'});
 const dlab=ds=>{const d=dObj(ds);return wd(ds)+' '+d.getDate()+' '+MON[d.getMonth()]};
@@ -24,10 +28,12 @@ let uid=null,myName='',editingName=false,M=[],SH={},BYM={},VALID=new Set(),votes
 try{myName=localStorage.getItem('poll-name')||''}catch(e){}
 
 /* ---------- movies (from data/poll.json, written by the organiser's PC) ---------- */
+let RAW=[];
 function setMovies(raw){
+ RAW=raw;
  const list=[];
  for(const b of Array.isArray(raw)?raw:[]){if(!b||typeof b.title!=='string'||typeof b.id!=='string')continue;
-  const shows=(Array.isArray(b.shows)?b.shows:[]).filter(s=>s&&isDate(s.d)&&isTime(s.t)&&s.d>=today).map(s=>({d:s.d,t:s.t,e:isTime(s.e)?s.e:'',f:F[s.f]?s.f:'STD',pv:!!s.pv,v:typeof s.v==='string'?s.v.slice(0,6):'',b:typeof s.b==='string'&&s.b.startsWith('https://s.pathe.nl/')?s.b:''}));
+  const shows=(Array.isArray(b.shows)?b.shows:[]).filter(s=>s&&isDate(s.d)&&isTime(s.t)&&ahead(s)).map(s=>({d:s.d,t:s.t,e:isTime(s.e)?s.e:'',f:F[s.f]?s.f:'STD',pv:!!s.pv,v:typeof s.v==='string'?s.v.slice(0,6):'',b:typeof s.b==='string'&&s.b.startsWith('https://s.pathe.nl/')?s.b:''}));
   const upcoming=!shows.length&&isDate(b.release)&&b.release>=today;
   if(!shows.length&&!upcoming)continue;
   list.push({id:b.id,title:b.title.slice(0,120),url:typeof b.url==='string'&&b.url.startsWith('https://www.pathe.nl/')?b.url:'',release:isDate(b.release)?b.release:'',runtime:+b.runtime||0,shows,upcoming,auto:!!b.auto,poster:typeof b.poster==='string'&&b.poster.startsWith('https://media.pathe.nl/')?b.poster:''})}
@@ -66,7 +72,6 @@ function renderMe(){
 /* Front page: films people picked (seeded or requested) or voted for, most voters first, then the
    POPULAR films Zwolle shows most in the coming week. Everything else is on the "All movies" page. */
 const POPULAR=5;
-const weekEnd=(()=>{const d=new Date(today+'T12:00:00');d.setDate(d.getDate()+7);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())})();
 const thisWeek=m=>m.shows.filter(s=>s.d<weekEnd).length;
 function ordered(){
  const n={};for(const v of voters())for(const k of Object.keys(v.p)){const id=k.split('|')[0];(n[id]||(n[id]=new Set())).add(v.id)}
@@ -288,6 +293,9 @@ async function loadPoll(fresh){
  reqStatus=d.requests&&typeof d.requests==='object'?d.requests:{};
  RATED=(Array.isArray(d.rated)?d.rated:[]).filter(r=>r&&typeof r.id==='string'&&typeof r.title==='string').map(r=>({id:r.id,title:r.title.slice(0,120),url:typeof r.url==='string'&&r.url.startsWith('https://www.pathe.nl/')?r.url:'',poster:typeof r.poster==='string'&&r.poster.startsWith('https://media.pathe.nl/')?r.poster:''}));
  setMovies(d.movies)}
+/* showings drop off the page once they have started, also on a page that is left open (overnight included) */
+setInterval(()=>{const day=today;clock();
+ if(today!==day||M.some(m=>m.shows.some(s=>!ahead(s)))){setMovies(RAW);renderAllButMe()}},30000);
 /* after a request, re-read poll.json until the organiser's PC has handled it (usually within 2 minutes) */
 let watchT=null;
 function watchRequest(id){
