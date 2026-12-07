@@ -30,7 +30,7 @@ function setMovies(raw){
   const shows=(Array.isArray(b.shows)?b.shows:[]).filter(s=>s&&isDate(s.d)&&isTime(s.t)&&s.d>=today).map(s=>({d:s.d,t:s.t,e:isTime(s.e)?s.e:'',f:F[s.f]?s.f:'STD',pv:!!s.pv,v:typeof s.v==='string'?s.v.slice(0,6):'',b:typeof s.b==='string'&&s.b.startsWith('https://s.pathe.nl/')?s.b:''}));
   const upcoming=!shows.length&&isDate(b.release)&&b.release>=today;
   if(!shows.length&&!upcoming)continue;
-  list.push({id:b.id,title:b.title.slice(0,120),url:typeof b.url==='string'&&b.url.startsWith('https://www.pathe.nl/')?b.url:'',release:isDate(b.release)?b.release:'',runtime:+b.runtime||0,shows,upcoming,auto:!!b.auto})}
+  list.push({id:b.id,title:b.title.slice(0,120),url:typeof b.url==='string'&&b.url.startsWith('https://www.pathe.nl/')?b.url:'',release:isDate(b.release)?b.release:'',runtime:+b.runtime||0,shows,upcoming,auto:!!b.auto,poster:typeof b.poster==='string'&&b.poster.startsWith('https://media.pathe.nl/')?b.poster:''})}
  list.sort((a,b)=>(a.upcoming-b.upcoming)||((a.release||'9999').localeCompare(b.release||'9999'))||a.title.localeCompare(b.title));
  M=list;SH={};BYM={};VALID=new Set();
  for(const m of M){BYM[m.id]=[];
@@ -163,8 +163,8 @@ function rateList(){
  for(const r of RATED)L.set(r.id,{...r});
  const n={},count=p=>{for(const id of new Set(Object.keys(p).map(k=>k.split('|')[0])))n[id]=(n[id]||0)+1};
  for(const v of votes)if(v.id!==uid)count(v.p);count(mine);  // people per movie, counting your own unsaved taps
- for(const [id,c] of Object.entries(n)){if(c<RATE_VOTERS||L.has(id))continue;const m=M.find(x=>x.id===id);if(m)L.set(id,{id,title:m.title,url:m.url,poster:''})}
- for(const r of ratings)if(!L.has(r.movie)&&r.title)L.set(r.movie,{id:r.movie,title:r.title,url:'',poster:''});
+ for(const [id,c] of Object.entries(n)){if(c<RATE_VOTERS||L.has(id))continue;const m=M.find(x=>x.id===id);if(m)L.set(id,{id,title:m.title,url:m.url,poster:m.poster})}
+ for(const r of ratings)if(!L.has(r.movie)&&r.title){const m=M.find(x=>x.id===r.movie);L.set(r.movie,{id:r.movie,title:r.title,url:m?m.url:'',poster:m?m.poster:''})}
  return [...L.values()].sort((a,b)=>a.title.localeCompare(b.title))}
 const starTxt=n=>'★'.repeat(n)+'☆'.repeat(5-n);
 const myRating=id=>uid?ratings.find(r=>r.uid===uid&&r.movie===id):null;

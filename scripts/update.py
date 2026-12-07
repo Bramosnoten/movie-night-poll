@@ -122,14 +122,14 @@ def update_rated(old_rated, extra, drop, movies, today):
         try:
             info = get(f"/api/show/{slug}?language=nl")
             title = info.get("title") or (known.get(slug) or {}).get("title")
-            poster = ((info.get("posterPath") or {}).get("md") or "") if isinstance(info.get("posterPath"), dict) else ""
+            poster = poster_url(info)
         except Exception as e:
             print(f"warn: rated {slug}: {e}", file=sys.stderr)
             if slug not in known:
                 continue
             title, poster = known[slug]["title"], ""
         entry = {"id": slug, "title": title, "url": f"{BASE}/nl/films/{slug}", "added": today}
-        if poster.startswith("https://media.pathe.nl/"):
+        if poster:
             entry["poster"] = poster
         rated[slug] = entry
         print(f"rate page: added {slug} ({title})")
@@ -162,6 +162,12 @@ def find_slug(title, url, all_shows):
     return None
 
 
+def poster_url(info):
+    p = info.get("posterPath")
+    url = (p.get("md") or p.get("lg") or "") if isinstance(p, dict) else ""
+    return url if url.startswith("https://media.pathe.nl/") else ""
+
+
 def build_movie(slug, cinema_shows, today):
     info = get(f"/api/show/{slug}?language=nl")
     release = (info.get("releaseAt") or {}).get("NL_NL") or ""
@@ -190,7 +196,7 @@ def build_movie(slug, cinema_shows, today):
             shows.append(s)
     shows.sort(key=lambda s: (s["d"], s["t"]))
     status = "scheduled" if shows else ("upcoming" if release and release >= today else "none")
-    return {
+    movie = {
         "id": slug,
         "title": info.get("title") or slug,
         "url": f"{BASE}/nl/films/{slug}",
@@ -199,6 +205,10 @@ def build_movie(slug, cinema_shows, today):
         "status": status,
         "shows": shows,
     }
+    poster = poster_url(info)
+    if poster:
+        movie["poster"] = poster  # shown on the Rate page as soon as a film gets there
+    return movie
 
 
 def main():
