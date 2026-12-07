@@ -8,6 +8,10 @@ It pushes site/data/poll.json only when the showtimes or requests actually chang
 "up to date as of" time on the site is more than STAMP_MAX_HOURS old); GitHub then
 redeploys the site.
 
+Every LIVE_EVERY_MIN minutes it also compares the published site with the last push. If
+they differ (a deploy failed, or an old one ran late), it pushes fresh data so GitHub
+publishes again.
+
 Log: logs/local_job.log in this repository (not committed).
 """
 import datetime as dt
@@ -15,8 +19,10 @@ import json
 import os
 import pathlib
 import subprocess
+import re
 import sys
 import time
+import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DATA = ROOT / "site" / "data" / "poll.json"
@@ -27,6 +33,10 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 FIRST_HOUR = 7          # no Pathé checks between midnight and 07:00
 CHECK_EVERY_MIN = 60    # how often to look for showtime changes
 STAMP_MAX_HOURS = 6     # push the "up to date as of" time at least this often, even without changes
+LIVE_DATA = "https://bramosnoten.github.io/movie-night-poll/data/poll.json"  # the published copy
+LIVE_EVERY_MIN = 10     # how often to compare the published site with the last push
+PUSH_GRACE_MIN = 5      # a push needs about a minute to be published; don't compare before this
+REPAIR_WAIT_MIN = 60    # after republishing, wait this long before trying again (GitHub may be down)
 
 sys.path.insert(0, str(ROOT / "scripts"))
 import update  # noqa: E402  (same folder: read_config, http_json)
@@ -64,15 +74,66 @@ def stamp_time(d):
         return dt.datetime.min
 
 
-def last_check():
+def load_state():
     try:
-        return dt.datetime.fromisoformat(json.loads(STATE.read_text(encoding="utf8"))["last_check"])
+        return json.loads(STATE.read_text(encoding="utf8"))
     except Exception:
-        return stamp_time(read_poll())
+        return {}
 
 
-def save_check(when):
-    STATE.write_text(json.dumps({"last_check": when.isoformat(timespec="seconds")}), encoding="utf8")
+def save_state(**moments):
+    state = load_state()
+    state.update({k: v.isoformat(timespec="seconds") for k, v in moments.items()})
+    STATE.write_text(json.dumps(state), encoding="utf8")
+
+
+def noted(key, default=dt.datetime.min):
+    """A moment saved in state.json."""
+    try:
+        return dt.datetime.fromisoformat(load_state()[key])
+    except Exception:
+        return default
+
+
+def last_check():
+    return noted("last_check", stamp_time(read_poll()))
+
+
+STAMP_RE = re.compile(r'"updated"\s*:\s*"([^"]*)"')
+
+
+def live_stamp():
+    """The "updated" time of the poll.json that visitors get right now."""
+    req = urllib.request.Request(f"{LIVE_DATA}?t={int(time.time())}", headers={"Range": "bytes=0-199"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        m = STAMP_RE.search(r.read(4000).decode("utf8", "replace"))
+    return m.group(1) if m else None
+
+
+def pushed_stamp():
+    """The "updated" time of the poll.json in the last push, and how long ago that push was."""
+    text = git("show", "@{u}:site/data/poll.json").stdout
+    m = STAMP_RE.search(text[:4000])
+    age = time.time() - int(git("log", "-1", "--format=%ct", "@{u}").stdout.strip())
+    return (m.group(1) if m else None), dt.timedelta(seconds=age)
+
+
+def live_site_stale(now):
+    """True when the published site shows other data than the last push: a deploy failed, or an
+    older deploy ran after a newer one. Looks at most once every LIVE_EVERY_MIN minutes."""
+    if now - noted("last_live_check") < dt.timedelta(minutes=LIVE_EVERY_MIN):
+        return False
+    save_state(last_live_check=now)
+    if now - noted("last_repair") < dt.timedelta(minutes=REPAIR_WAIT_MIN):
+        return False
+    try:
+        pushed, age = pushed_stamp()
+        if not pushed or age < dt.timedelta(minutes=PUSH_GRACE_MIN):
+            return False
+        live = live_stamp()
+    except Exception:
+        return False  # offline, or GitHub unreachable: look again later
+    return bool(live) and live != pushed
 
 
 def pending_requests(known):
@@ -119,6 +180,9 @@ def main():
             reason = f"new request(s) {', '.join(new)}"
         elif daily or (now.hour >= FIRST_HOUR and now - last_check() >= dt.timedelta(minutes=CHECK_EVERY_MIN)):
             reason = "showtime check"
+        repair = not reason and live_site_stale(now)
+        if repair:
+            reason = "live site out of date"
         if not reason:
             return
         pull_when_online(6 if daily else 2)
@@ -132,22 +196,24 @@ def main():
                 log("  " + line)
             log(f"update failed (exit {r.returncode}); nothing pushed")
             return
-        save_check(now)
+        save_state(last_check=now)
         fresh = read_poll()
         changed = without_stamp(fresh) != without_stamp(old)
-        if not changed and now - stamp_time(old) < dt.timedelta(hours=STAMP_MAX_HOURS):
+        if not changed and not repair and now - stamp_time(old) < dt.timedelta(hours=STAMP_MAX_HOURS):
             DATA.write_text(old_text, encoding="utf8")  # nothing new: keep the file as committed
             return  # quiet: hourly checks without changes aren't logged
-        log(f"start: {reason}" + ("" if changed else " (no changes; refreshing the 'as of' time)"))
+        log(f"start: {reason}" + ("" if changed or repair else " (no changes; refreshing the 'as of' time)"))
         for line in output[-12:]:
             log("  " + line)
         git("add", "site/data/poll.json")
         if git("diff", "--cached", "--quiet", "--", "site/data/poll.json", check=False).returncode == 0:
             log("no changes")
             return
-        label = reason if changed else "still up to date"
+        label = reason if changed or repair else "still up to date"
         git("commit", "-q", "-m", f"Showtimes update ({label})", "--", "site/data/poll.json")  # never other edits in progress
         git("push", "-q")
+        if repair:
+            save_state(last_repair=now)
         log("pushed; GitHub is redeploying the site")
     except Exception as e:
         log(f"error: {e}")

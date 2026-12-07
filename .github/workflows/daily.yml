@@ -26,7 +26,11 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      # Always publish the newest main, also when this run was queued for an older commit
+      # (a delayed or re-run job must never put an older version of the site back).
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
