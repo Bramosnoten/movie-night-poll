@@ -1,6 +1,6 @@
 # Movie Night Poll
 
-A group poll for Pathé Zwolle showings. Friends open the link, type their name and tap the showings they can make; the page tallies the favourite showing and format per movie. Anyone can request an upcoming film; a job on the organiser's PC looks it up on pathe.nl and adds it.
+A group poll for Pathé Zwolle showings. Friends open the link, type their name and tap the showings they can make; the page tallies the favourite showing per movie. Anyone can request an upcoming film; a job on the organiser's PC looks it up on pathe.nl and adds it.
 
 pathe.nl blocks requests from cloud servers (GitHub Actions gets HTTP 403), so the lookup runs on a home PC and pushes the result; GitHub only hosts the site.
 

@@ -1,6 +1,5 @@
 {
 const F={'4D3':['4DX 3D','--c4'],'4DX':['4DX','--c4'],'DA':['Dolby Atmos','--cA'],'3DA':['3D Dolby Atmos','--c3'],'3D':['3D','--c3'],'STD':['Standard','--cS'],'MAR':['Marathon','--cM'],'IMAX':['IMAX','--cI'],'IMAX3D':['IMAX 3D','--cI'],'SCX':['ScreenX','--cI']};
-const NF=['4DX','DA','3D','STD'];
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -36,7 +35,7 @@ function setMovies(raw){
  M=list;SH={};BYM={};VALID=new Set();
  for(const m of M){BYM[m.id]=[];
   for(const s of m.shows){const k=m.id+'|'+s.d+'|'+s.t.replace(':','');if(SH[k])continue;const o={...s,k,mid:m.id};SH[k]=o;BYM[m.id].push(o);VALID.add(k)}
-  if(m.upcoming){VALID.add(m.id+'|in');for(const f of NF)VALID.add(m.id+'|fmt|'+f)}}
+  if(m.upcoming)VALID.add(m.id+'|in')}
  cur=hashId()||(M.some(m=>m.id===cur)?cur:(ordered()[0]||{}).id||null);
 }
 const hashId=()=>{const h=decodeURIComponent(location.hash.slice(1));return M.some(m=>m.id===h)?h:null};
@@ -45,7 +44,8 @@ const live=p=>{const o={};for(const [k,v] of Object.entries(p))if(VALID.has(k)&&
 const voters=()=>{const list=votes.filter(d=>d.id!==uid).map(d=>({id:d.id,name:d.name,p:live(d.p)}));list.push({id:uid||'me',name:'You',p:live(mine),me:true});return list};
 const nm=v=>v.me?'You':(v.name||'Someone');
 const sLabel=s=>dlab(s.d)+' · '+s.t;
-const fullFmt=s=>fmtName(s.f)+(s.v?' ('+s.v+')':'');
+const fullFmt=s=>s.f==='STD'?s.v:fmtName(s.f)+(s.v?' ('+s.v+')':'');
+const fmtPre=s=>fullFmt(s)?fullFmt(s)+' · ':'';
 
 function tally(mid){const T={};
  for(const v of voters())for(const [k,sc] of Object.entries(v.p)){if(!k.startsWith(mid+'|'))continue;
@@ -82,7 +82,7 @@ function renderLeaders(){
   if(m.upcoming){const T=tally(m.id);const n=T[m.id+'|in']?T[m.id+'|in'].can.length:0;
    return `<button class="ld" data-tab="${esc(m.id)}"><h3>${esc(m.title)}</h3><div class="lt">${n?plural(n,'person')+' in':'Out '+esc(longDate(m.release))}</div><div class="ls">No showings yet</div></button>`}
   const r=ranked(m.id)[0];
-  return `<button class="ld" data-tab="${esc(m.id)}"><h3>${esc(m.title)}</h3>`+(r?`<div class="lt">${esc(sLabel(r.s))}</div><div class="ls">${esc(fullFmt(r.s))} · ${plural(r.score,'point')} from ${plural(r.fav.length+r.can.length,'person')}</div>`:`<div class="lt">No votes yet</div><div class="ls">${plural(BYM[m.id].length,'showing')} to choose from</div>`)+`</button>`}).join('')}
+  return `<button class="ld" data-tab="${esc(m.id)}"><h3>${esc(m.title)}</h3>`+(r?`<div class="lt">${esc(sLabel(r.s))}</div><div class="ls">${esc(fmtPre(r.s))}${plural(r.score,'point')} from ${plural(r.fav.length+r.can.length,'person')}</div>`:`<div class="lt">No votes yet</div><div class="ls">${plural(BYM[m.id].length,'showing')} to choose from</div>`)+`</button>`}).join('')}
 function renderTabs(){
  const list=ordered();
  const cm=M.find(m=>m.id===cur);if(cm&&!list.includes(cm))list.push(cm);  // opened from "All movies": keep its tab while selected
@@ -99,7 +99,7 @@ function renderAll(){
  const list=[...M].sort((a,b)=>a.title.localeCompare(b.title)).filter(m=>!q||norm(m.title).includes(q));
  $('find-n').textContent=q?(list.length?list.length+(list.length===1?' match':' matches'):`No movie matching “${$('find').value.trim()}” at Pathé Zwolle. If it’s coming out, request it below.`):`${plural(M.length,'movie')}, A–Z`;
  $('all-list').innerHTML=list.map(m=>{
-  const w=thisWeek(m),nx=m.shows[0],fm=[...new Set(m.shows.map(s=>fmtName(s.f)))].slice(0,4).join(' · ');
+  const w=thisWeek(m),nx=m.shows[0],fm=[...new Set(m.shows.filter(s=>s.f!=='STD').map(s=>fmtName(s.f)))].slice(0,4).join(' · ');
   const line=m.upcoming?'Out '+longDate(m.release)+' · no showings yet':(w?plural(w,'showing')+' this week':'Next: '+sLabel(nx));
   return `<button class="mc${m.top?' pk':''}" data-tab="${esc(m.id)}"><h3>${esc(m.title)}</h3><span class="meta">${esc(line)}</span>${fm?`<span class="fm">${esc(fm)}</span>`:''}</button>`}).join('')}
 const tabsEl=$('tabs'),prevB=$('tabs-prev'),nextB=$('tabs-next');
@@ -117,9 +117,9 @@ function ticket(s,T,max){
  const who=e?[...e.fav.map(n=>'★ '+n),...e.can].join(', '):'';
  const cls=st===2?'fav':st===1?'can':'';
  const mark=st===2?'★ ':st===1?'✓ ':'';
- return `<button class="tk ${cls}" data-k="${esc(s.k)}" aria-pressed="${st>0}" title="${esc(who||'No votes yet')}" aria-label="${esc(sLabel(s)+', '+fullFmt(s)+', '+plural(sc,'point')+(st===2?', your favourite':st===1?', you can make it':''))}">
+ return `<button class="tk ${cls}" data-k="${esc(s.k)}" aria-pressed="${st>0}" title="${esc(who||'No votes yet')}" aria-label="${esc(sLabel(s)+', '+fmtPre(s).replace(' · ',', ')+plural(sc,'point')+(st===2?', your favourite':st===1?', you can make it':''))}">
   <span class="tm">${esc(s.t)}</span><span class="end">${s.e?'to '+esc(s.e):''}</span>
-  <span class="fm" style="--c:var(${fmtVar(s.f)})"><span class="dot"></span>${esc(fullFmt(s))}</span>
+  ${fullFmt(s)?`<span class="fm" style="--c:var(${fmtVar(s.f)})"><span class="dot"></span>${esc(fullFmt(s))}</span>`:''}
   ${s.pv?'<span class="pv">Preview</span>':''}
   <span class="cnt">${mark}${sc||''}</span><i class="bar" style="width:${max?Math.round(sc/max*100):0}%"></i></button>`}
 function metaLine(m){const bits=[];if(m.runtime)bits.push(Math.floor(m.runtime/60)+'h'+pad(m.runtime%60));
@@ -134,8 +134,7 @@ function renderPanel(){
  const head=`<div class="mh"><h2>${esc(m.title)}</h2><span class="meta">${esc(metaLine(m))}${m.url?` · <a href="${esc(m.url)}" target="_blank" rel="noopener">pathe.nl</a>`:''}</span></div>`;
  if(m.upcoming){const on=!!mine[m.id+'|in'];
   p.innerHTML=head+`<div class="soon"><h3>No showings yet</h3><p>Dutch release: ${esc(longDate(m.release))}. Showings appear here as soon as Pathé adds them.</p>
-  <div class="btns"><button class="btn ${on?'on':''}" data-k="${esc(m.id)}|in" aria-pressed="${on}">${on?'✓ I’m in':'Count me in'}</button></div>
-  <div><strong>Formats I’d like</strong><div class="chips">${NF.map(f=>{const k=m.id+'|fmt|'+f,a=!!mine[k];return `<button class="chip" data-k="${esc(k)}" aria-pressed="${a}"><span class="dot" style="--c:var(${fmtVar(f)})"></span>${esc(fmtName(f))}</button>`}).join('')}</div></div></div>`;return}
+  <div class="btns"><button class="btn ${on?'on':''}" data-k="${esc(m.id)}|in" aria-pressed="${on}">${on?'✓ I’m in':'Count me in'}</button></div></div>`;return}
  const T=tally(m.id),max=Math.max(0,...Object.values(T).map(e=>e.score));
  const fs=[...new Set(BYM[m.id].map(s=>s.f))],fl=filt[m.id]||'';
  const chips=fs.length>1?`<div class="chips" aria-label="Filter by format"><button class="chip" data-f="" aria-pressed="${!fl}">All formats</button>${fs.map(f=>`<button class="chip" data-f="${esc(f)}" aria-pressed="${fl===f}"><span class="dot" style="--c:var(${fmtVar(f)})"></span>${esc(fmtName(f))}</button>`).join('')}</div>`:'';
@@ -149,14 +148,9 @@ function renderSide(){
  const vs=voters(),people=vs.filter(v=>Object.keys(v.p).some(k=>k.startsWith(m.id+'|')));
  let html='';
  if(!m.upcoming){const r=ranked(m.id).slice(0,3);
-  html+=`<div class="box"><h3>Top showings</h3>${r.length?r.map(x=>`<div class="row"><span class="rn">${esc(sLabel(x.s))}</span><span class="rv">${plural(x.score,'pt')}</span><span class="rs">${esc(fullFmt(x.s))} · ${esc([...x.fav.map(n=>'★ '+n),...x.can].join(', '))}${x.s.b?` · <a href="${esc(x.s.b)}" target="_blank" rel="noopener">Book</a>`:''}</span></div>`).join(''):'<p class="empty">No votes yet. Be the first!</p>'}</div>`}
- const fsum={};let tot=0;
- for(const v of vs)for(const [k,sc] of Object.entries(v.p)){if(!k.startsWith(m.id+'|'))continue;
-  const f=m.upcoming?(k.split('|')[1]==='fmt'?k.split('|')[2]:null):(SH[k]&&SH[k].f);if(!f)continue;fsum[f]=(fsum[f]||0)+sc;tot+=sc}
- const fr=Object.entries(fsum).sort((a,b)=>b[1]-a[1]);
- html+=`<div class="box"><h3>Votes by format</h3>${fr.length?fr.map(([f,n])=>`<div class="row" style="--c:var(${fmtVar(f)})"><span class="rn">${esc(fmtName(f))}</span><span class="rv">${Math.round(n/tot*100)}%</span><div class="meter"><b style="width:${n/tot*100}%"></b></div></div>`).join(''):'<p class="empty">No votes yet.</p>'}</div>`;
+  html+=`<div class="box"><h3>Top showings</h3>${r.length?r.map(x=>`<div class="row"><span class="rn">${esc(sLabel(x.s))}</span><span class="rv">${plural(x.score,'pt')}</span><span class="rs">${esc(fmtPre(x.s))}${esc([...x.fav.map(n=>'★ '+n),...x.can].join(', '))}${x.s.b?` · <a href="${esc(x.s.b)}" target="_blank" rel="noopener">Book</a>`:''}</span></div>`).join(''):'<p class="empty">No votes yet. Be the first!</p>'}</div>`}
  html+=`<div class="box"><h3>Who’s voted (${people.length})</h3>${people.length?people.map(v=>{const ks=Object.keys(v.p).filter(k=>k.startsWith(m.id+'|'));
-  const fav=ks.find(k=>v.p[k]===2);const note=m.upcoming?(v.p[m.id+'|in']?'In':'Formats only'):(plural(ks.length,'showing')+(fav?' · ★ '+sLabel(SH[fav]):''));
+  const fav=ks.find(k=>v.p[k]===2);const note=m.upcoming?'In':(plural(ks.length,'showing')+(fav?' · ★ '+sLabel(SH[fav]):''));
   return `<div class="row"><span class="rn">${esc(nm(v))}</span><span class="rs">${esc(note)}</span></div>`}).join(''):'<p class="empty">No one yet.</p>'}</div>`;
  html+=`<div class="box"><h3>My votes</h3><div class="btns"><button class="btn" id="clear">Clear my votes here</button><button class="btn" id="copy">Copy all my votes</button></div>${outText?`<pre>${esc(outText)}</pre>`:''}</div>`;
  el.innerHTML=html}
@@ -259,9 +253,9 @@ async function flush(){
  saving=false;if(dirty)flush()}
 function copyPicks(){
  const lines=[];for(const m of M){const ks=Object.keys(mine).filter(k=>k.startsWith(m.id+'|')&&VALID.has(k));if(!ks.length)continue;
-  if(m.upcoming){const fm=ks.filter(k=>k.includes('|fmt|')).map(k=>fmtName(k.split('|')[2]));lines.push(m.title+': '+(mine[m.id+'|in']?'I’m in':'maybe')+(fm.length?' · formats: '+fm.join(', '):''));continue}
+  if(m.upcoming){lines.push(m.title+': I’m in');continue}
   const ss=ks.map(k=>SH[k]).sort((a,b)=>(mine[b.k]-mine[a.k])||a.d.localeCompare(b.d)||a.t.localeCompare(b.t));
-  lines.push(m.title+': '+ss.map(s=>(mine[s.k]===2?'★ ':'')+sLabel(s)+' ('+fullFmt(s)+')').join('; '))}
+  lines.push(m.title+': '+ss.map(s=>(mine[s.k]===2?'★ ':'')+sLabel(s)+(fullFmt(s)?' ('+fullFmt(s)+')':'')).join('; '))}
  outText=lines.length?lines.join('\n'):'No votes yet.';
  try{navigator.clipboard.writeText(outText).then(()=>{setStatus('Copied your votes');renderSide()},()=>renderSide())}catch(e){renderSide()}}
 
