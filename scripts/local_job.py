@@ -92,7 +92,9 @@ def pull_when_online(tries):
         try:
             git("pull", "--rebase", "--quiet")
             return
-        except RuntimeError:
+        except RuntimeError as e:
+            if "unstaged changes" in str(e) or "uncommitted changes" in str(e):
+                return  # the site is being edited in this folder; only this PC pushes, so there's nothing to pull
             if i == tries - 1:
                 raise
             time.sleep(30)
@@ -140,11 +142,11 @@ def main():
         for line in output[-12:]:
             log("  " + line)
         git("add", "site/data/poll.json")
-        if git("diff", "--cached", "--quiet", check=False).returncode == 0:
+        if git("diff", "--cached", "--quiet", "--", "site/data/poll.json", check=False).returncode == 0:
             log("no changes")
             return
         label = reason if changed else "still up to date"
-        git("commit", "-q", "-m", f"Showtimes update ({label})")
+        git("commit", "-q", "-m", f"Showtimes update ({label})", "--", "site/data/poll.json")  # never other edits in progress
         git("push", "-q")
         log("pushed; GitHub is redeploying the site")
     except Exception as e:
