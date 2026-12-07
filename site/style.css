@@ -148,6 +148,7 @@ h1{font-size:var(--fs-7);font-weight:800;letter-spacing:-.03em}
 .main{display:grid;grid-template-columns:minmax(0,1fr) 304px;gap:clamp(24px,2.5vw,32px);align-items:start}
 .mh{display:flex;flex-wrap:wrap;gap:var(--s4) var(--s16);align-items:baseline;justify-content:space-between;margin-bottom:var(--s12)}
 .mh h2{font-size:var(--fs-6)}
+.mh .lks{white-space:nowrap}  /* the pathe.nl and IMDb links stay together when the line wraps */
 .chips{display:flex;flex-wrap:wrap;gap:var(--s8);margin:var(--s8) 0 var(--s16)}
 .chip{flex:none;display:inline-flex;align-items:center;gap:var(--s8);min-height:var(--ctl);padding:0 var(--s16);border:1px solid var(--line);border-radius:var(--rp);background:var(--card);color:var(--ink);font:500 var(--fs-3)/1 var(--ff-t);white-space:nowrap;cursor:pointer}
 .chip[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg);font-weight:600}

@@ -29,6 +29,8 @@ pathe.nl blocks requests from cloud servers (GitHub Actions gets HTTP 403), so t
 ## Everyday running
 
 - Showtimes are checked every hour from 07:00 to midnight and pushed when they change (the "up to date as of" time at least every 6 hours); new requests are picked up within a minute or two while the PC is on. A PC that is shut down (not asleep) can't be woken, so then it catches up on the next run.
+- Requested movies come right after the movies that have votes, ahead of everything nobody voted on yet (newest request first), and their card in the header says who asked for them.
+- IMDb: every film gets an `imdb` text in `poll.json` (title and year, for example "Buddy 2026"); the page turns it into an IMDb search link next to the pathe.nl link and on the Rate page. Pathé has no IMDb ids; if you put a real id there (`tt1234567`), the link goes straight to that film. Operas, ballets and double bills get no link.
 - Self-repair: every 10 minutes the PC compares the published site with its last push. If they differ (a deploy failed, or GitHub ran an old one late), it pushes fresh data so the site is published again; the commit is then called "Showtimes update (live site out of date)". After such a push it waits an hour before trying again. If the site moves to another address, change `LIVE_DATA` in `scripts/local_job.py`.
 - Log: `logs/local_job.log`.
 - Remove a vote or request: Supabase → Table Editor → `votes` or `requests` → delete the row.

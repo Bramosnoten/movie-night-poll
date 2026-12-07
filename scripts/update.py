@@ -123,16 +123,31 @@ def update_rated(old_rated, extra, drop, movies, today):
             info = get(f"/api/show/{slug}?language=nl")
             title = info.get("title") or (known.get(slug) or {}).get("title")
             poster = poster_url(info)
+            imdb = imdb_query(info, (info.get("releaseAt") or {}).get("NL_NL") or "")
         except Exception as e:
             print(f"warn: rated {slug}: {e}", file=sys.stderr)
             if slug not in known:
                 continue
-            title, poster = known[slug]["title"], ""
+            title, poster, imdb = known[slug]["title"], "", known[slug].get("imdb", "")
         entry = {"id": slug, "title": title, "url": f"{BASE}/nl/films/{slug}", "added": today}
         if poster:
             entry["poster"] = poster
+        if imdb:
+            entry["imdb"] = imdb
         rated[slug] = entry
         print(f"rate page: added {slug} ({title})")
+    for slug, entry in rated.items():  # entries from before the IMDb link existed
+        if "imdb" in entry:
+            continue
+        if slug in known:
+            if known[slug].get("imdb"):
+                entry["imdb"] = known[slug]["imdb"]
+            continue
+        try:  # no longer in the cinema: ask Pathé once ("" is kept too, so it isn't asked again)
+            info = get(f"/api/show/{slug}?language=nl")
+            entry["imdb"] = imdb_query(info, (info.get("releaseAt") or {}).get("NL_NL") or "")
+        except Exception as e:
+            print(f"warn: rated {slug}: {e}", file=sys.stderr)
     return sorted(rated.values(), key=lambda r: (r.get("added", ""), r["id"]), reverse=True)
 
 
@@ -166,6 +181,20 @@ def poster_url(info):
     p = info.get("posterPath")
     url = (p.get("md") or p.get("lg") or "") if isinstance(p, dict) else ""
     return url if url.startswith("https://media.pathe.nl/") else ""
+
+
+def imdb_query(info, release):
+    """What to look up on IMDb for this film: its title and year, like "Buddy 2026" (Pathé has
+    no IMDb ids). Empty for operas, ballets and the like, which Pathé lists without a genre."""
+    title = str(info.get("originalTitle") or info.get("title") or "").strip()
+    if not info.get("genres") or re.search(r"\b(double|triple) bill\b|\bmarathon\b", title, re.I):
+        return ""
+    year = str(release or "")[:4]
+    rerelease = re.search(r"\((\d{4})\)\s*$", title)  # "A Christmas Carol (2009)"
+    if rerelease:
+        year = rerelease.group(1)
+    title = re.sub(r"(\s*\([^)]*\))+\s*$", "", title)  # also "(Originele versie)"
+    return f"{title} {year}".strip()[:140]
 
 
 def build_movie(slug, cinema_shows, today):
@@ -208,6 +237,9 @@ def build_movie(slug, cinema_shows, today):
     poster = poster_url(info)
     if poster:
         movie["poster"] = poster  # shown on the Rate page as soon as a film gets there
+    imdb = imdb_query(info, release)
+    if imdb:
+        movie["imdb"] = imdb
     return movie
 
 

@@ -28,6 +28,10 @@ let uid=null,myName='',editingName=false,M=[],SH={},BYM={},VALID=new Set(),votes
 try{myName=localStorage.getItem('poll-name')||''}catch(e){}
 
 /* ---------- movies (from data/poll.json, written by the organiser's PC) ---------- */
+/* poll.json gives each film an "imdb" text: an IMDb id (tt1234567) or, without one, what to search for ("Buddy 2026") */
+const imdbOk=q=>typeof q==='string'?q.trim().slice(0,140):'';
+const imdbUrl=q=>/^tt\d{6,10}$/.test(q)?'https://www.imdb.com/title/'+q+'/':'https://www.imdb.com/find/?s=tt&ttype=ft&q='+encodeURIComponent(q);
+const imdbLink=q=>q?`<a href="${esc(imdbUrl(q))}" target="_blank" rel="noopener">IMDb</a>`:'';
 let RAW=[];
 function setMovies(raw){
  RAW=raw;
@@ -36,7 +40,7 @@ function setMovies(raw){
   const shows=(Array.isArray(b.shows)?b.shows:[]).filter(s=>s&&isDate(s.d)&&isTime(s.t)&&ahead(s)).map(s=>({d:s.d,t:s.t,e:isTime(s.e)?s.e:'',f:F[s.f]?s.f:'STD',pv:!!s.pv,v:typeof s.v==='string'?s.v.slice(0,6):'',b:typeof s.b==='string'&&s.b.startsWith('https://s.pathe.nl/')?s.b:''}));
   const upcoming=!shows.length&&isDate(b.release)&&b.release>=today;
   if(!shows.length&&!upcoming)continue;
-  list.push({id:b.id,title:b.title.slice(0,120),url:typeof b.url==='string'&&b.url.startsWith('https://www.pathe.nl/')?b.url:'',release:isDate(b.release)?b.release:'',runtime:+b.runtime||0,shows,upcoming,auto:!!b.auto,poster:typeof b.poster==='string'&&b.poster.startsWith('https://media.pathe.nl/')?b.poster:''})}
+  list.push({id:b.id,title:b.title.slice(0,120),url:typeof b.url==='string'&&b.url.startsWith('https://www.pathe.nl/')?b.url:'',release:isDate(b.release)?b.release:'',runtime:+b.runtime||0,shows,upcoming,auto:!!b.auto,poster:typeof b.poster==='string'&&b.poster.startsWith('https://media.pathe.nl/')?b.poster:'',imdb:imdbOk(b.imdb)})}
  list.sort((a,b)=>(a.upcoming-b.upcoming)||((a.release||'9999').localeCompare(b.release||'9999'))||a.title.localeCompare(b.title));
  M=list;SH={};BYM={};VALID=new Set();
  for(const m of M){BYM[m.id]=[];
@@ -69,25 +73,31 @@ function renderMe(){
  if(myName&&!editingName){el.className='me';el.innerHTML=`<span>${isRate()?'Rating':'Voting'} as <strong>${esc(myName)}</strong></span><button class="lnk" type="button" id="nm-edit">Change</button>`;return}
  el.innerHTML=`<form id="nmf" class="me" autocomplete="off"><label for="nm">Your name</label><input id="nm" maxlength="40" required value="${esc(myName)}" placeholder="So friends know it’s you"><button class="btn" type="submit">${myName?'Save':isRate()?'Start rating':'Start voting'}</button></form>`;
 }
-/* Front page: films people picked (seeded or requested) or voted for, most voters first, then the
-   POPULAR films Zwolle shows most in the coming week. Everything else is on the "All movies" page. */
+/* Front page: films people picked (seeded or requested) or voted for, most voters first; without votes,
+   requested films come first (newest request first). Then the POPULAR films Zwolle shows most in the
+   coming week. Everything else is on the "All movies" page. */
 const POPULAR=5;
 const thisWeek=m=>m.shows.filter(s=>s.d<weekEnd).length;
+/* requested films: movie id -> number of its newest request (poll.json says which film a request became) */
+function requested(){const R={};for(const [rid,s] of Object.entries(reqStatus))if(s&&s.state==='added'&&typeof s.movie==='string')R[s.movie]=Math.max(R[s.movie]||0,+rid||1);return R}
+const reqBy=id=>[...new Set(reqs.filter(r=>reqStatus[r.id]&&reqStatus[r.id].movie===id).map(r=>r.user_id===uid?'you':r.name))];
 function ordered(){
  const n={};for(const v of voters())for(const k of Object.keys(v.p)){const id=k.split('|')[0];(n[id]||(n[id]=new Set())).add(v.id)}
- const pos=new Map(M.map((m,i)=>[m.id,i]));
- const top=M.filter(m=>!m.auto||n[m.id]).sort((a,b)=>((n[b.id]?n[b.id].size:0)-(n[a.id]?n[a.id].size:0))||(pos.get(a.id)-pos.get(b.id)));
+ const pos=new Map(M.map((m,i)=>[m.id,i])),R=requested(),nv=m=>n[m.id]?n[m.id].size:0;
+ const top=M.filter(m=>!m.auto||n[m.id]||R[m.id]).sort((a,b)=>(nv(b)-nv(a))||((R[b.id]||0)-(R[a.id]||0))||(pos.get(a.id)-pos.get(b.id)));
+ for(const m of M)m.req=!!R[m.id];
  const pop=M.filter(m=>!top.includes(m)&&thisWeek(m)>0).sort((a,b)=>thisWeek(b)-thisWeek(a)||a.title.localeCompare(b.title)).slice(0,POPULAR);
  for(const m of M)m.top=top.includes(m);
  return [...top,...pop]}
 const isAll=()=>location.hash==='#all';
 const isRate=()=>location.hash==='#rate';
+const reqLine=id=>{const by=reqBy(id);return by.length?'Requested by '+by.join(', '):'Requested'};
 function renderLeaders(){
  $('leaders').innerHTML=ordered().filter(m=>m.top).map(m=>{
   if(m.upcoming){const T=tally(m.id);const n=T[m.id+'|in']?T[m.id+'|in'].can.length:0;
-   return `<button class="ld" data-tab="${esc(m.id)}"><h3>${esc(m.title)}</h3><div class="lt">${n?plural(n,'person')+' in':'Out '+esc(longDate(m.release))}</div><div class="ls">No showings yet</div></button>`}
+   return `<button class="ld" data-tab="${esc(m.id)}"><h3>${esc(m.title)}</h3><div class="lt">${n?plural(n,'person')+' in':'Out '+esc(longDate(m.release))}</div><div class="ls">${!n&&m.req?esc(reqLine(m.id)):'No showings yet'}</div></button>`}
   const r=ranked(m.id)[0];
-  return `<button class="ld" data-tab="${esc(m.id)}"><h3>${esc(m.title)}</h3>`+(r?`<div class="lt">${esc(sLabel(r.s))}</div><div class="ls">${esc(fmtPre(r.s))}${plural(r.score,'point')} from ${plural(r.fav.length+r.can.length,'person')}</div>`:`<div class="lt">No votes yet</div><div class="ls">${plural(BYM[m.id].length,'showing')} to choose from</div>`)+`</button>`}).join('')}
+  return `<button class="ld" data-tab="${esc(m.id)}"><h3>${esc(m.title)}</h3>`+(r?`<div class="lt">${esc(sLabel(r.s))}</div><div class="ls">${esc(fmtPre(r.s))}${plural(r.score,'point')} from ${plural(r.fav.length+r.can.length,'person')}</div>`:`<div class="lt">No votes yet</div><div class="ls">${m.req?esc(reqLine(m.id)):plural(BYM[m.id].length,'showing')+' to choose from'}</div>`)+`</button>`}).join('')}
 function renderTabs(){
  const list=ordered();
  const cm=M.find(m=>m.id===cur);if(cm&&!list.includes(cm))list.push(cm);  // opened from "All movies": keep its tab while selected
@@ -129,14 +139,14 @@ function ticket(s,T,max){
   <span class="cnt">${mark}${sc||''}</span><i class="bar" style="width:${max?Math.round(sc/max*100):0}%"></i></button>`}
 function metaLine(m){const bits=[];if(m.runtime)bits.push(Math.floor(m.runtime/60)+'h'+pad(m.runtime%60));
  if(m.release)bits.push((m.release>today?'out ':'released ')+longDate(m.release));
- const by=reqs.filter(r=>reqStatus[r.id]&&reqStatus[r.id].movie===m.id).map(r=>r.user_id===uid?'you':r.name);
- if(by.length)bits.push('requested by '+[...new Set(by)].join(', '));
+ const by=reqBy(m.id);
+ if(by.length)bits.push('requested by '+by.join(', '));
  return bits.join(' · ')}
 function renderPanel(){
  const p=$('panel');
  if(!M.length){p.innerHTML=`<p class="empty">${loaded?'No movies in the poll yet. Request one below.':'Loading movies…'}</p>`;return}
  const m=M.find(x=>x.id===cur)||M[0];
- const head=`<div class="mh"><h2>${esc(m.title)}</h2><span class="meta">${esc(metaLine(m))}${m.url?` · <a href="${esc(m.url)}" target="_blank" rel="noopener">pathe.nl</a>`:''}</span></div>`;
+ const head=`<div class="mh"><h2>${esc(m.title)}</h2><span class="meta">${esc(metaLine(m))}${m.url||m.imdb?` · <span class="lks">${[m.url?`<a href="${esc(m.url)}" target="_blank" rel="noopener">pathe.nl</a>`:'',imdbLink(m.imdb)].filter(Boolean).join(' · ')}</span>`:''}</span></div>`;
  if(m.upcoming){const on=!!mine[m.id+'|in'];
   p.innerHTML=head+`<div class="soon"><h3>No showings yet</h3><p>Dutch release: ${esc(longDate(m.release))}. Showings appear here as soon as Pathé adds them.</p>
   <div class="btns"><button class="btn ${on?'on':''}" data-k="${esc(m.id)}|in" aria-pressed="${on}">${on?'✓ I’m in':'Count me in'}</button></div></div>`;return}
@@ -168,8 +178,8 @@ function rateList(){
  for(const r of RATED)L.set(r.id,{...r});
  const n={},count=p=>{for(const id of new Set(Object.keys(p).map(k=>k.split('|')[0])))n[id]=(n[id]||0)+1};
  for(const v of votes)if(v.id!==uid)count(v.p);count(mine);  // people per movie, counting your own unsaved taps
- for(const [id,c] of Object.entries(n)){if(c<RATE_VOTERS||L.has(id))continue;const m=M.find(x=>x.id===id);if(m)L.set(id,{id,title:m.title,url:m.url,poster:m.poster})}
- for(const r of ratings)if(!L.has(r.movie)&&r.title){const m=M.find(x=>x.id===r.movie);L.set(r.movie,{id:r.movie,title:r.title,url:m?m.url:'',poster:m?m.poster:''})}
+ for(const [id,c] of Object.entries(n)){if(c<RATE_VOTERS||L.has(id))continue;const m=M.find(x=>x.id===id);if(m)L.set(id,{id,title:m.title,url:m.url,poster:m.poster,imdb:m.imdb})}
+ for(const r of ratings)if(!L.has(r.movie)&&r.title){const m=M.find(x=>x.id===r.movie);L.set(r.movie,{id:r.movie,title:r.title,url:m?m.url:'',poster:m?m.poster:'',imdb:m?m.imdb:''})}
  return [...L.values()].sort((a,b)=>a.title.localeCompare(b.title))}
 const starTxt=n=>'★'.repeat(n)+'☆'.repeat(5-n);
 const myRating=id=>uid?ratings.find(r=>r.uid===uid&&r.movie===id):null;
@@ -195,7 +205,7 @@ function rateCard(f){
  const stars=`<button class="rz" type="button" data-rate="${id}" data-s="0" aria-pressed="${my===0}" aria-label="0 stars">0</button><span class="sbs">${[1,2,3,4,5].map(i=>`<button class="sb${my!=null&&i<=my?' on':''}" type="button" data-rate="${id}" data-s="${i}" aria-pressed="${my===i}" aria-label="${plural(i,'star')}">★</button>`).join('')}</span><span class="lbl">${my==null?'':my+' / 5'}</span>`;
  return `<article class="rc" aria-label="${esc(f.title)}">${pic}<div>
   <h3>${f.url?`<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.title)}</a>`:esc(f.title)}</h3>
-  <div class="avg">${rs.length?`<b>★ ${avg.toFixed(1)}</b> average from ${plural(rs.length,'rating')}`:'No ratings yet'}</div>
+  <div class="avg">${rs.length?`<b>★ ${avg.toFixed(1)}</b> average from ${plural(rs.length,'rating')}`:'No ratings yet'}${f.imdb?' · '+imdbLink(f.imdb):''}</div>
   <div class="rme"><div class="stars" role="group" aria-label="Your rating for ${esc(f.title)}">${stars}</div>
    <textarea id="rn-${id}" data-note="${id}" maxlength="300" rows="2" aria-label="Your review of ${esc(f.title)} (optional)" placeholder="What did you think? (optional)">${esc(note)}</textarea>
    <div class="rbtns"><button class="btn" type="button" data-savenote="${id}">Save review</button>${me?`<button class="lnk" type="button" data-unrate="${id}">Remove my rating</button>`:''}<span class="rmsg" role="status">${esc(rateMsg[f.id]||'')}</span></div></div></div>
@@ -312,7 +322,7 @@ async function loadPoll(fresh){
  const d=await r.json();
  updated=typeof d.updated==='string'?d.updated:'';
  reqStatus=d.requests&&typeof d.requests==='object'?d.requests:{};
- RATED=(Array.isArray(d.rated)?d.rated:[]).filter(r=>r&&typeof r.id==='string'&&typeof r.title==='string').map(r=>({id:r.id,title:r.title.slice(0,120),url:typeof r.url==='string'&&r.url.startsWith('https://www.pathe.nl/')?r.url:'',poster:typeof r.poster==='string'&&r.poster.startsWith('https://media.pathe.nl/')?r.poster:''}));
+ RATED=(Array.isArray(d.rated)?d.rated:[]).filter(r=>r&&typeof r.id==='string'&&typeof r.title==='string').map(r=>({id:r.id,title:r.title.slice(0,120),url:typeof r.url==='string'&&r.url.startsWith('https://www.pathe.nl/')?r.url:'',poster:typeof r.poster==='string'&&r.poster.startsWith('https://media.pathe.nl/')?r.poster:'',imdb:imdbOk(r.imdb)}));
  setMovies(d.movies)}
 /* showings drop off the page once they have started, also on a page that is left open (overnight included) */
 setInterval(()=>{const day=today;clock();
