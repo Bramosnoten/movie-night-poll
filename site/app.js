@@ -264,7 +264,7 @@ function renderReqs(){
  el.innerHTML=reqs.slice(0,30).map(r=>{const s=reqStatus[r.id]||{};const mv=s.movie&&M.find(m=>m.id===s.movie);
   const txt=s.state==='added'?(mv?'Added: see the “'+mv.title+'” tab':'Found on Pathé, but no showings or release date yet'):s.state==='notfound'||s.state==='ended'?(typeof s.note==='string'?s.note:'Not found on Pathé yet'):(Date.now()-r.at<30*60*1000?'Being looked up on Pathé…':'Waiting for the next check');
   const mineR=r.user_id===uid;
-  return `<div class="rq"><b>${esc(r.title)}</b><span class="st ${s.state==='added'&&mv?'ok':''}">${esc(mineR?'You':r.name)} · ${esc(txt)}</span>${mineR?`<button class="x" data-rm="${esc(String(r.id))}" aria-label="Remove request ${esc(r.title)}">Remove</button>`:''}</div>`}).join('')}
+  return `<div class="rq"><b>${esc(r.title)}</b><span class="st ${s.state==='added'&&mv?'ok':''}">Special request · ${esc(txt)}</span>${mineR?`<button class="x" data-rm="${esc(String(r.id))}" aria-label="Remove request ${esc(r.title)}">Remove</button>`:''}</div>`}).join('')}
 function render(){renderMe();renderAllButMe()}
 function renderAllButMe(){renderAll();renderRate();renderLeaders();renderTabs();renderPanel();renderSide();renderReqs()}
 
@@ -318,9 +318,9 @@ async function loadRatings(){
  if(error)throw error;
  ratings=(data||[]).filter(r=>typeof r.movie==='string'&&Number.isInteger(r.stars)&&r.stars>=0&&r.stars<=5).map(r=>({uid:r.user_id,movie:r.movie,title:String(r.title||'').slice(0,120),name:String(r.name||'').slice(0,40),stars:r.stars,note:typeof r.note==='string'?r.note.slice(0,300):'',at:Date.parse(r.updated_at)||0}))}
 async function loadReqs(){
- const {data,error}=await sb.from('requests').select('id,user_id,name,title,url,created_at').order('created_at',{ascending:false}).limit(100);
+ const {data,error}=await sb.from('requests').select('id,user_id,title,url,created_at').order('created_at',{ascending:false}).limit(100);
  if(error)throw error;
- reqs=(data||[]).filter(r=>typeof r.title==='string').map(r=>({id:r.id,user_id:r.user_id,name:typeof r.name==='string'?r.name.slice(0,40):'',title:r.title.slice(0,120),at:Date.parse(r.created_at)||0}))}
+ reqs=(data||[]).filter(r=>typeof r.title==='string').map(r=>({id:r.id,user_id:r.user_id,title:r.title.slice(0,120),at:Date.parse(r.created_at)||0}))}
 
 /* ---------- poll.json: the movie list the GitHub workflow writes ---------- */
 async function loadPoll(fresh){
