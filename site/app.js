@@ -31,6 +31,8 @@ try{myName=localStorage.getItem('poll-name')||''}catch(e){}
 /* poll.json gives each film an "imdb" text: an IMDb id (tt1234567) or, without one, what to search for ("Buddy 2026") */
 const imdbOk=q=>typeof q==='string'?q.trim().slice(0,140):'';
 const imdbUrl=q=>/^tt\d{6,10}$/.test(q)?'https://www.imdb.com/title/'+q+'/':'https://www.imdb.com/find/?s=tt&ttype=ft&q='+encodeURIComponent(q);
+const noPoster=new Set();
+const posterTag=f=>{const l=esc(f.title.slice(0,1));return f.poster&&!noPoster.has(f.poster)?`<img class="ph" src="${esc(f.poster)}" alt="" loading="lazy" data-l="${l}">`:`<span class="ph" aria-hidden="true">${l}</span>`};
 const imdbLink=q=>q?`<a href="${esc(imdbUrl(q))}" target="_blank" rel="noopener">IMDb</a>`:'';
 let RAW=[];
 function setMovies(raw){
@@ -115,8 +117,8 @@ function renderAll(){
  $('find-n').textContent=q?(list.length?list.length+(list.length===1?' match':' matches'):`No movie matching “${$('find').value.trim()}” at Pathé Zwolle. If it’s coming out, request it below.`):`${plural(M.length,'movie')}, A–Z`;
  $('all-list').innerHTML=list.map(m=>{
   const w=thisWeek(m),nx=m.shows[0],fm=[...new Set(m.shows.filter(s=>s.f!=='STD').map(s=>fmtName(s.f)))].slice(0,4).join(' · ');
-  const line=m.upcoming?'Out '+longDate(m.release)+' · no showings yet':(w?plural(w,'showing')+' this week':'Next: '+sLabel(nx));
-  return `<button class="mc${m.top?' pk':''}" data-tab="${esc(m.id)}"><h3>${esc(m.title)}</h3><span class="meta">${esc(line)}</span>${fm?`<span class="fm">${esc(fm)}</span>`:''}</button>`}).join('')}
+  const line=m.upcoming?'Out '+longDate(m.release):(w?plural(w,'showing')+' this week':'Next: '+sLabel(nx));
+  return `<button class="mc${m.top?' pk':''}" data-tab="${esc(m.id)}">${posterTag(m)}<span class="mt"><h3>${esc(m.title)}</h3><span class="meta">${esc(line)}</span>${fm?`<span class="fm">${esc(fm)}</span>`:''}</span></button>`}).join('')}
 const tabsEl=$('tabs'),prevB=$('tabs-prev'),nextB=$('tabs-next');
 function updArrows(){
  const over=tabsEl.scrollWidth>tabsEl.clientWidth+2;
@@ -201,7 +203,7 @@ function rateCard(f){
  const rs=ratings.filter(r=>r.movie===f.id).sort((a,b)=>b.stars-a.stars||b.at-a.at),me=myRating(f.id);
  const avg=rs.length?rs.reduce((t,r)=>t+r.stars,0)/rs.length:0,my=me?me.stars:null;
  const note=drafts[f.id]!=null?drafts[f.id]:(me?me.note:''),id=esc(f.id);
- const pic=f.poster?`<img class="ph" src="${esc(f.poster)}" alt="" loading="lazy">`:`<div class="ph" aria-hidden="true">${esc(f.title.slice(0,1))}</div>`;
+ const pic=posterTag(f);
  const stars=`<button class="rz" type="button" data-rate="${id}" data-s="0" aria-pressed="${my===0}" aria-label="0 stars">0</button><span class="sbs">${[1,2,3,4,5].map(i=>`<button class="sb${my!=null&&i<=my?' on':''}" type="button" data-rate="${id}" data-s="${i}" aria-pressed="${my===i}" aria-label="${plural(i,'star')}">★</button>`).join('')}</span><span class="lbl">${my==null?'':my+' / 5'}</span>`;
  return `<article class="rc" aria-label="${esc(f.title)}">${pic}<div>
   <h3>${f.url?`<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.title)}</a>`:esc(f.title)}</h3>
@@ -400,6 +402,9 @@ $('find').addEventListener('keydown',e=>{
  if(e.key!=='Enter')return;e.preventDefault();
  const first=$('all-list').querySelector('.mc');if(first)first.click()});
 $('rate-sort').addEventListener('change',e=>setRateSort(e.target.value));
+/* a poster that fails to load makes way for the film's initial (load errors don't bubble, hence the capture) */
+document.addEventListener('error',e=>{const i=e.target;if(!i.classList||!i.classList.contains('ph')||i.tagName!=='IMG')return;
+ noPoster.add(i.getAttribute('src'));const s=document.createElement('span');s.className='ph';s.setAttribute('aria-hidden','true');s.textContent=i.dataset.l||'';i.replaceWith(s)},true);
 document.addEventListener('input',e=>{const id=e.target.dataset&&e.target.dataset.note;if(id){drafts[id]=e.target.value;if(rateMsg[id]){rateMsg[id]='';const m=e.target.parentNode.querySelector('.rmsg');if(m)m.textContent=''}}});
 window.addEventListener('hashchange',()=>{const h=hashId();if(h&&h!==cur)cur=h;rateOrder=null;renderAllButMe();
  if(isAll()){window.scrollTo({top:$('all-view').getBoundingClientRect().top+scrollY-12});$('find').focus({preventScroll:true})}

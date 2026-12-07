@@ -218,13 +218,16 @@ input:focus-visible,textarea:focus-visible{outline-offset:0;border-color:var(--r
 .find::before{content:"";position:absolute;left:calc(var(--s12) + 1px);top:calc((var(--ctl) - 18px)/2);width:18px;height:18px;background:var(--mut);pointer-events:none;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='m12.5 12.5 4 4'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='m12.5 12.5 4 4'/%3E%3C/svg%3E") center/contain no-repeat}
 .find input{align-self:flex-start;width:min(100%,380px);padding-left:40px;border-radius:var(--rp)}
 .find .meta{margin:0}
-.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:var(--s8)}
-.mc{position:relative;display:flex;flex-direction:column;gap:var(--s2);min-height:var(--ctl);padding:var(--s12) var(--s16);border:1px solid var(--line);border-radius:var(--r2);background:var(--card);box-shadow:var(--e1);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
-.mc h3{font:700 var(--fs-3)/1.3 var(--ff-d);letter-spacing:-.01em}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:var(--s8)}
+/* a card is a small poster and at most three short lines; the poster sets the height, so every card is equally tall */
+.mc{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:center;gap:var(--s12);padding:var(--s8) var(--s12) var(--s8) var(--s8);border:1px solid var(--line);border-radius:var(--r2);background:var(--card);box-shadow:var(--e1);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.mc .ph{display:grid;place-items:center;width:48px;aspect-ratio:3/4;object-fit:cover;border-radius:6px;background:var(--soft);color:var(--mut);font:700 var(--fs-4) var(--ff-d)}
+.mc .mt{display:flex;flex-direction:column;gap:var(--s2);min-width:0}
+.mc h3{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;font:700 var(--fs-3)/1.3 var(--ff-d);letter-spacing:-.01em}
+.mc .meta,.mc .fm{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .mc .meta{font-size:var(--fs-2)}
 .mc .fm{font-size:var(--fs-1);color:var(--mut)}
-.mc.pk{padding-left:calc(var(--s16) + var(--s6))}
-.mc.pk::before{content:"";position:absolute;left:var(--s8);top:var(--s12);bottom:var(--s12);width:3px;border-radius:var(--rp);background:var(--red2)}
+.mc.pk{box-shadow:inset 3px 0 0 var(--red2),var(--e1)}  /* in the poll: a red edge */
 
 /* ========== 9. Rate ========== */
 /* toolbar: which movies to show (chips with a count) and their order (menu) */
@@ -298,6 +301,7 @@ footer p:last-child{margin-bottom:0}
   .rc h3 a:hover{text-decoration:underline}
   .arr:hover:not(:disabled),.chip:hover,.btn:hover,.rz:hover::before{border-color:var(--mut)}
   .tk:hover,.mc:hover{border-color:var(--mut);background:var(--raise);box-shadow:var(--e2)}
+  .mc.pk:hover{box-shadow:inset 3px 0 0 var(--red2),var(--e2)}
   .tk.can:hover{border-color:var(--red2);background:var(--tint);box-shadow:inset 0 0 0 1px var(--red2),var(--e2)}
   .tk.fav:hover{border-color:var(--red);background:var(--red)}
   .allbtn:hover,.btn.pri:hover,.btn.on:hover{border-color:var(--red);box-shadow:0 6px 16px -6px var(--red)}
