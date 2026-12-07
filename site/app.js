@@ -82,7 +82,6 @@ const POPULAR=5;
 const thisWeek=m=>m.shows.filter(s=>s.d<weekEnd).length;
 /* requested films: movie id -> number of its newest request (poll.json says which film a request became) */
 function requested(){const R={};for(const [rid,s] of Object.entries(reqStatus))if(s&&s.state==='added'&&typeof s.movie==='string')R[s.movie]=Math.max(R[s.movie]||0,+rid||1);return R}
-const reqBy=id=>[...new Set(reqs.filter(r=>reqStatus[r.id]&&reqStatus[r.id].movie===id).map(r=>r.user_id===uid?'you':r.name))];
 function ordered(){
  const n={};for(const v of voters())for(const k of Object.keys(v.p)){const id=k.split('|')[0];(n[id]||(n[id]=new Set())).add(v.id)}
  const pos=new Map(M.map((m,i)=>[m.id,i])),R=requested(),nv=m=>n[m.id]?n[m.id].size:0;
@@ -93,13 +92,12 @@ function ordered(){
  return [...top,...pop]}
 const isAll=()=>location.hash==='#all';
 const isRate=()=>location.hash==='#rate';
-const reqLine=id=>{const by=reqBy(id);return by.length?'Requested by '+by.join(', '):'Requested'};
 function renderLeaders(){
  $('leaders').innerHTML=ordered().filter(m=>m.top).map(m=>{
   if(m.upcoming){const T=tally(m.id);const n=T[m.id+'|in']?T[m.id+'|in'].can.length:0;
-   return `<button class="ld" data-tab="${esc(m.id)}"><h3>${esc(m.title)}</h3><div class="lt">Out ${esc(longDate(m.release))}</div><div class="ls">${n?plural(n,'person')+' in':m.req?esc(reqLine(m.id)):'No showings yet'}</div></button>`}
+   return `<button class="ld" data-tab="${esc(m.id)}"><h3>${esc(m.title)}</h3><div class="lt">Out ${esc(longDate(m.release))}</div><div class="ls">${[m.req?'Special request':'',n?plural(n,'person')+' in':''].filter(Boolean).join(' · ')||'No showings yet'}</div></button>`}
   const r=ranked(m.id)[0];
-  return `<button class="ld" data-tab="${esc(m.id)}"><h3>${esc(m.title)}</h3>`+(r?`<div class="lt">${esc(sLabel(r.s))}</div><div class="ls">${esc(fmtPre(r.s))}${plural(r.score,'point')} from ${plural(r.fav.length+r.can.length,'person')}</div>`:`<div class="lt">${m.release>today?'Out '+esc(longDate(m.release)):'No votes yet'}</div><div class="ls">${m.req?esc(reqLine(m.id)):plural(BYM[m.id].length,'showing')+' to choose from'}</div>`)+`</button>`}).join('')}
+  return `<button class="ld" data-tab="${esc(m.id)}"><h3>${esc(m.title)}</h3>`+(r?`<div class="lt">${esc(sLabel(r.s))}</div><div class="ls">${esc(fmtPre(r.s))}${plural(r.score,'point')} from ${plural(r.fav.length+r.can.length,'person')}</div>`:`<div class="lt">${m.release>today?'Out '+esc(longDate(m.release)):'No votes yet'}</div><div class="ls">${m.req?'Special request':plural(BYM[m.id].length,'showing')+' to choose from'}</div>`)+`</button>`}).join('')}
 function renderTabs(){
  const list=ordered();
  const cm=M.find(m=>m.id===cur);if(cm&&!list.includes(cm))list.push(cm);  // opened from "All movies": keep its tab while selected
@@ -141,8 +139,7 @@ function ticket(s,T,max){
   <span class="cnt">${mark}${sc||''}</span><i class="bar" style="width:${max?Math.round(sc/max*100):0}%"></i></button>`}
 function metaLine(m){const bits=[];if(m.runtime)bits.push(Math.floor(m.runtime/60)+'h'+pad(m.runtime%60));
  if(m.release)bits.push((m.release>today?'out ':'released ')+longDate(m.release));
- const by=reqBy(m.id);
- if(by.length)bits.push('requested by '+by.join(', '));
+ if(requested()[m.id])bits.push('special request');
  return bits.join(' · ')}
 const dayF={};  // schedule: the date picked per movie ('' or missing = all dates)
 function renderPanel(){
