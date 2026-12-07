@@ -97,9 +97,9 @@ const reqLine=id=>{const by=reqBy(id);return by.length?'Requested by '+by.join('
 function renderLeaders(){
  $('leaders').innerHTML=ordered().filter(m=>m.top).map(m=>{
   if(m.upcoming){const T=tally(m.id);const n=T[m.id+'|in']?T[m.id+'|in'].can.length:0;
-   return `<button class="ld" data-tab="${esc(m.id)}"><h3>${esc(m.title)}</h3><div class="lt">${n?plural(n,'person')+' in':'Out '+esc(longDate(m.release))}</div><div class="ls">${!n&&m.req?esc(reqLine(m.id)):'No showings yet'}</div></button>`}
+   return `<button class="ld" data-tab="${esc(m.id)}"><h3>${esc(m.title)}</h3><div class="lt">Out ${esc(longDate(m.release))}</div><div class="ls">${n?plural(n,'person')+' in':m.req?esc(reqLine(m.id)):'No showings yet'}</div></button>`}
   const r=ranked(m.id)[0];
-  return `<button class="ld" data-tab="${esc(m.id)}"><h3>${esc(m.title)}</h3>`+(r?`<div class="lt">${esc(sLabel(r.s))}</div><div class="ls">${esc(fmtPre(r.s))}${plural(r.score,'point')} from ${plural(r.fav.length+r.can.length,'person')}</div>`:`<div class="lt">No votes yet</div><div class="ls">${m.req?esc(reqLine(m.id)):plural(BYM[m.id].length,'showing')+' to choose from'}</div>`)+`</button>`}).join('')}
+  return `<button class="ld" data-tab="${esc(m.id)}"><h3>${esc(m.title)}</h3>`+(r?`<div class="lt">${esc(sLabel(r.s))}</div><div class="ls">${esc(fmtPre(r.s))}${plural(r.score,'point')} from ${plural(r.fav.length+r.can.length,'person')}</div>`:`<div class="lt">${m.release>today?'Out '+esc(longDate(m.release)):'No votes yet'}</div><div class="ls">${m.req?esc(reqLine(m.id)):plural(BYM[m.id].length,'showing')+' to choose from'}</div>`)+`</button>`}).join('')}
 function renderTabs(){
  const list=ordered();
  const cm=M.find(m=>m.id===cur);if(cm&&!list.includes(cm))list.push(cm);  // opened from "All movies": keep its tab while selected
