@@ -8,22 +8,23 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Red+Hat+Display:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261207l">
+<link rel="stylesheet" href="style.css?v=20261214a">
 </head>
 <body>
 <header class="band">
   <div class="wrap">
-    <nav class="nav" aria-label="Pages">
-      <a href="#" id="nav-poll" data-back aria-current="page">Vote</a>
-      <a href="#rate" id="nav-rate">★ Rate movies</a>
+    <nav class="nav" aria-label="Pages" data-ta="aPages">
+      <a href="#" id="nav-poll" data-back aria-current="page" data-t="navVote">Vote</a>
+      <a href="#rate" id="nav-rate" data-t="navRate">★ Rate movies</a>
+      <div class="lang" role="group" aria-label="Language" data-ta="aLang"><button type="button" data-lang="en" lang="en" aria-pressed="true" aria-label="English">EN</button><button type="button" data-lang="nl" lang="nl" aria-pressed="false" aria-label="Nederlands">NL</button></div>
     </nav>
     <div class="top">
       <div id="hero-poll">
-        <h1>Movie night at Pathé Zwolle</h1>
-        <p class="lede">Tap the showings you can make. Tap again for your favourite ★.</p>
+        <h1 data-t="h1">Movie night at Pathé Zwolle</h1>
+        <p class="lede" data-t="lede">Tap the showings you can make. Tap again for your favourite ★.</p>
       </div>
       <div id="hero-rate" hidden>
-        <h1>Rate the movies</h1>
+        <h1 data-t="h1Rate">Rate the movies</h1>
       </div>
       <div class="hr">
         <div class="me" id="me"></div>
@@ -38,9 +39,9 @@
   <div class="wrap">
     <div id="poll-view">
     <div class="tabbar">
-      <button class="arr" id="tabs-prev" type="button" aria-label="Scroll movies left" hidden>‹</button>
-      <nav class="tabs" id="tabs" role="tablist" aria-label="Movies"></nav>
-      <button class="arr" id="tabs-next" type="button" aria-label="Scroll movies right" hidden>›</button>
+      <button class="arr" id="tabs-prev" type="button" aria-label="Scroll movies left" data-ta="aLeft" hidden>‹</button>
+      <nav class="tabs" id="tabs" role="tablist" aria-label="Movies" data-ta="aMovies"></nav>
+      <button class="arr" id="tabs-next" type="button" aria-label="Scroll movies right" data-ta="aRight" hidden>›</button>
       <a class="allbtn" id="all-link" href="#all">All movies →</a>
     </div>
     <div class="main">
@@ -50,29 +51,29 @@
     </div>
     <section id="all-view" hidden aria-labelledby="all-h">
       <div class="allhead">
-        <h2 id="all-h">All movies at Pathé Zwolle</h2>
-        <button class="lnk" type="button" id="all-back" data-back>← Back to the poll</button>
+        <h2 id="all-h" data-t="allH">All movies at Pathé Zwolle</h2>
+        <button class="lnk" type="button" id="all-back" data-back data-t="back">← Back to the poll</button>
       </div>
       <div class="find">
-        <input type="search" id="find" aria-label="Search movies" autocomplete="off" spellcheck="false" placeholder="Search movies">
+        <input type="search" id="find" aria-label="Search movies" data-ta="search" autocomplete="off" spellcheck="false" placeholder="Search movies" data-tp="search">
         <span class="meta" id="find-n" role="status"></span>
       </div>
       <div class="mgrid" id="all-list"></div>
     </section>
-    <section id="rate-view" hidden aria-label="Movies to rate">
+    <section id="rate-view" hidden aria-label="Movies to rate" data-ta="aToRate">
       <div class="rbar" id="rate-bar" hidden>
-        <div class="chips" id="rate-show" role="group" aria-label="Show">
-          <button class="chip" type="button" data-show="all" aria-pressed="true">All <span class="n"></span></button>
-          <button class="chip" type="button" data-show="todo" aria-pressed="false">To rate <span class="n"></span></button>
-          <button class="chip" type="button" data-show="done" aria-pressed="false">Rated by me <span class="n"></span></button>
+        <div class="chips" id="rate-show" role="group" aria-label="Show" data-ta="aShow">
+          <button class="chip" type="button" data-show="all" aria-pressed="true"><span data-t="fAll">All</span> <span class="n"></span></button>
+          <button class="chip" type="button" data-show="todo" aria-pressed="false"><span data-t="fTodo">To rate</span> <span class="n"></span></button>
+          <button class="chip" type="button" data-show="done" aria-pressed="false"><span data-t="fDone">Rated by me</span> <span class="n"></span></button>
         </div>
-        <label class="sort" for="rate-sort"><span>Sort</span>
+        <label class="sort" for="rate-sort"><span data-t="sort">Sort</span>
           <select id="rate-sort">
-            <option value="az">A–Z</option>
-            <option value="high">Highest rated</option>
-            <option value="low">Lowest rated</option>
-            <option value="most">Most ratings</option>
-            <option value="new">Recently rated</option>
+            <option value="az" data-t="sAz">A–Z</option>
+            <option value="high" data-t="sHigh">Highest rated</option>
+            <option value="low" data-t="sLow">Lowest rated</option>
+            <option value="most" data-t="sMost">Most ratings</option>
+            <option value="new" data-t="sNew">Recently rated</option>
           </select>
         </label>
       </div>
@@ -84,17 +85,17 @@
 <section class="band req" id="request">
   <div class="wrap reqg">
     <div>
-      <h2>Request a movie that’s coming out</h2>
-      <p>It’s looked up on pathe.nl and usually added within a few minutes.</p>
+      <h2 data-t="rqH">Request a movie that’s coming out</h2>
+      <p data-t="rqP">It’s looked up on pathe.nl and usually added within a few minutes.</p>
       <form id="rqf" autocomplete="off">
-        <label for="rq-title">Movie title<input id="rq-title" name="title" maxlength="120" required></label>
-        <label for="rq-url"><b>Pathé link <span>(optional, helps find the right movie)</span></b><input id="rq-url" name="url" maxlength="300" inputmode="url" placeholder="https://www.pathe.nl/nl/films/…"></label>
-        <div class="btns"><button class="btn pri" type="submit">Request movie</button></div>
+        <label for="rq-title"><b data-t="rqTitle">Movie title</b><input id="rq-title" name="title" maxlength="120" required></label>
+        <label for="rq-url"><b data-th="rqLink">Pathé link <span>(optional, helps find the right movie)</span></b><input id="rq-url" name="url" maxlength="300" inputmode="url" placeholder="https://www.pathe.nl/nl/films/…"></label>
+        <div class="btns"><button class="btn pri" type="submit" data-t="rqBtn">Request movie</button></div>
         <p class="msg" id="rq-msg" role="status"></p>
       </form>
     </div>
     <div>
-      <h3>Requests</h3>
+      <h3 data-t="rqs">Requests</h3>
       <p class="meta" id="rq-upd"></p>
       <div id="rq-list"><p class="empty">No requests yet.</p></div>
     </div>
@@ -103,13 +104,13 @@
 
 <footer class="band">
   <div class="wrap">
-    <p>Showings come from pathe.nl and can change, so check Pathé before booking. This is a private group poll, not a Pathé site.</p>
-    <p>Everyone with the link sees your name, votes, requests and ratings. Your votes are tied to this browser, so use the same device to change them.</p>
+    <p data-t="foot1">Showings come from pathe.nl and can change, so check Pathé before booking. This is a private group poll, not a Pathé site.</p>
+    <p data-t="foot2">Everyone with the link sees your name, votes, requests and ratings. Your votes are tied to this browser, so use the same device to change them.</p>
   </div>
 </footer>
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261207l"></script>
+<script src="app.js?v=20261214a"></script>
 </body>
 </html>

@@ -108,7 +108,8 @@ def update_rated(old_rated, extra, drop, movies, today):
     try:
         voters = {}
         for row in fetch_rows("votes", "select=picks&limit=1000"):  # one row per person
-            for slug in {k.split("|")[0] for k in (row.get("picks") or {})}:
+            # a pick of 3 means "can't make it": that person is not a voter for the film
+            for slug in {k.split("|")[0] for k, v in (row.get("picks") or {}).items() if v in (1, 2)}:
                 voters[slug] = voters.get(slug, 0) + 1
         want += [slug for slug, n in voters.items() if n >= MIN_VOTERS]
         for row in fetch_rows("ratings", "select=movie&limit=5000"):
