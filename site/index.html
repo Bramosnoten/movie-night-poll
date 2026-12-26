@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Red+Hat+Display:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261226a">
+<link rel="stylesheet" href="style.css?v=20261227a">
 </head>
 <body>
 <header class="band">
@@ -25,6 +25,9 @@
       </div>
       <div id="hero-rate" hidden>
         <h1 data-t="h1Rate">Rate the movies</h1>
+      </div>
+      <div id="hero-seats" hidden>
+        <h1 data-t="seatsH1">Pick your seats</h1>
       </div>
       <div class="hr">
         <div class="me" id="me"></div>
@@ -79,6 +82,9 @@
       </div>
       <div class="rgrid" id="rate-list"></div>
     </section>
+    <section id="seats-view" hidden aria-label="Pick your seats" data-ta="seatsH1">
+      <div id="seats-body"></div>
+    </section>
   </div>
 </main>
 
@@ -111,6 +117,6 @@
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261226a"></script>
+<script src="app.js?v=20261227a"></script>
 </body>
 </html>

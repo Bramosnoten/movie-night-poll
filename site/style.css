@@ -108,7 +108,7 @@ header.band{padding-block:var(--s8) clamp(20px,3vw,32px)}
 .lang button::before{content:"";position:absolute;inset:-8px 0}  /* taller tap area */
 .lang button[aria-pressed=true]{background:var(--hero-ink);color:var(--hero-2)}
 @media(max-width:359px){.nav a{padding:0 var(--s6)}}
-body.rating .leaders,body.rating #request{display:none}
+body.rating .leaders,body.rating #request,body.seating .leaders,body.seating #request{display:none}
 .top{display:flex;flex-wrap:wrap;gap:var(--s16) var(--s32);align-items:flex-end;justify-content:space-between}
 .top>div:not(.hr){flex:1 1 320px}
 h1{font-size:var(--fs-7);font-weight:800;letter-spacing:-.03em}
@@ -321,6 +321,27 @@ footer.band{padding-block:var(--s24)}
 footer p{margin:0 0 var(--s8);max-width:80ch}
 footer p:last-child{margin-bottom:0}
 
+/* Seat game (#seats): a model hall. Free seat = outlined, sold = grey, your picks = accent with the round number */
+.sgi{max-width:60ch;margin:0 0 var(--s12)}
+.sgb{margin-bottom:var(--s16)}
+.sgh{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s4) var(--s12);margin-bottom:var(--s12)}
+.sgh b{font:700 var(--fs-5)/1.2 var(--ff-d);letter-spacing:-.02em}
+.sgh span{color:var(--mut)}
+.sgr{display:grid;grid-template-columns:minmax(0,520px) minmax(220px,340px);gap:var(--s16);align-items:start}
+.sgr .box h3:not(:first-child){margin-top:var(--s16)}
+.sgr .box .btns{margin-top:var(--s16)}
+.sgw{margin:0 0 var(--s8);font-weight:600}
+a.btn{text-decoration:none}
+.hall{max-width:520px;padding:var(--s16) var(--s12);border:1px solid var(--line);border-radius:var(--r3);background:var(--card);box-shadow:var(--e1)}
+.scr{height:26px;margin:0 6% var(--s24);border-top:4px solid var(--ink);border-radius:50%/100% 100% 0 0;text-align:center}
+.scr span{display:inline-block;margin-top:var(--s8);font-size:var(--fs-1);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.seats{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:clamp(3px,1.2vw,7px)}
+.st{display:grid;place-items:center;aspect-ratio:1;min-width:0;padding:0;border:1.5px solid var(--edge);border-radius:32% 32% 20% 20%;background:var(--raise);color:var(--on-red);font:700 var(--fs-1)/1 var(--ff-t)}
+button.st{cursor:pointer}
+.st.sd{border-color:transparent;background:var(--mut);opacity:.32}
+.st.me{border-color:var(--red);background:var(--red)}
+@media(max-width:760px){.sgr{grid-template-columns:minmax(0,1fr)}}
+
 /* ========== 11. States: hover (pointer devices only), pressed, motion ========== */
 @media(hover:hover){
   .ld:hover{background:var(--hero-raise)}
@@ -336,6 +357,7 @@ footer p:last-child{margin-bottom:0}
   .tk.can:hover{border-color:var(--red2);background:var(--tint);box-shadow:inset 0 0 0 1px var(--red2),var(--e2)}
   .tk.fav:hover{border-color:var(--red);background:var(--red)}
   .tk.no:hover{border-color:var(--mut);background:var(--soft);box-shadow:none}
+  button.st:hover{border-color:var(--red2);background:var(--tint)}
   .seg button:hover{color:var(--ink)}
   .lang button:not([aria-pressed=true]):hover{color:var(--hero-ink)}
   .allbtn:hover,.btn.pri:hover,.btn.on:hover{border-color:var(--red);box-shadow:0 6px 16px -6px var(--red)}
@@ -354,6 +376,9 @@ footer p:last-child{margin-bottom:0}
   .tabs{scroll-behavior:smooth}
   .tk,.btn,.chip,.dc,.tab,.tab::before,.ld,.mc,.arr,.allbtn,.lnk,.x,.sb,.rz,.rz::before,.nav a::after,input,textarea,a{transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease,transform .12s ease,opacity .16s ease}
   .bar{transition:width .35s ease}
+  button.st,.st.sd{transition:background-color .2s ease,border-color .2s ease,opacity .3s ease}
+  .st.new{animation:seatpop .3s ease}
+  @keyframes seatpop{from{transform:scale(.55)}60%{transform:scale(1.12)}to{transform:scale(1)}}
   .tk:active,.btn:active,.chip:active,.ld:active,.mc:active,.allbtn:active,.arr:active:not(:disabled){transform:scale(.98)}
 }
 

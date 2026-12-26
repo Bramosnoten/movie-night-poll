@@ -51,6 +51,12 @@ const TX={en:{
  mTitle:'Add a title first.',mLink:'Use a pathe.nl movie link, or leave it empty.',mDup:x=>`“${x}” is already in the poll.`,mNoSetup:'Requests aren’t set up yet.',
  mName:'Add your name at the top first.',mAlready:'You already requested that one.',sending:'Sending…',mDone:'Requested! It shows up by itself once it’s found.',
  mFail:'Couldn’t send the request, try again.',mRmFail:'Couldn’t remove it, try again.',
+ seatsH1:'Pick your seats',titleSeats:'Pick your seats · Movie Night Poll',
+ seatsIntro:'Five quick rounds. Tap where the two of you would sit. Those seats then sell out and you tap the next best.',
+ seatsStart:'Start',seatsAgain:'Play again',seatsRound:(n,m)=>`Round ${n} of ${m}`,seatsFirst:'Empty hall. Tap your perfect seats.',seatsNext:'Sold out around there. Tap the next best.',
+ screen:'Screen',seatsYours:'Your spot',seatsOthers:'Others',seatsGroup:'Together',seatsMatch:n=>n+'% match',seatsBox:'Seats',seatsCta:'Pick your seats',seatsOpen:'See seats',
+ sC:'centre',sL:'left of centre',sLL:'far left',sR:'right of centre',sRR:'far right',dFront:'front rows',dMid:'middle rows',dBackish:'near the back',dBack:'back rows',
+ aSeat:(r,s)=>`Row ${r}, seat ${s}`,aTaken:', taken',aHall:'Cinema hall',
  loadMoviesFail:'Couldn’t load the movies',showOnly:'Voting isn’t set up yet: showings only',loadVotesFail:'Couldn’t load the votes'},
 nl:{
  navVote:'Stemmen',navRate:'★ Beoordelen',aPages:'Pagina’s',aLang:'Taal',
@@ -91,6 +97,12 @@ nl:{
  mTitle:'Vul eerst een titel in.',mLink:'Gebruik een filmlink van pathe.nl, of laat het leeg.',mDup:x=>`“${x}” staat al in de poll.`,mNoSetup:'Aanvragen is nog niet ingesteld.',
  mName:'Vul eerst bovenaan je naam in.',mAlready:'Die heb je al aangevraagd.',sending:'Versturen…',mDone:'Aangevraagd! Hij verschijnt vanzelf zodra hij gevonden is.',
  mFail:'Aanvragen mislukt, probeer het opnieuw.',mRmFail:'Verwijderen mislukt, probeer het opnieuw.',
+ seatsH1:'Kies je plekken',titleSeats:'Kies je plekken · Filmavond-poll',
+ seatsIntro:'Vijf snelle rondes. Tik waar jullie met z’n tweeën zouden zitten. Die plekken raken dan uitverkocht en je tikt de volgende keus aan.',
+ seatsStart:'Start',seatsAgain:'Opnieuw spelen',seatsRound:(n,m)=>`Ronde ${n} van ${m}`,seatsFirst:'Lege zaal. Tik op jullie perfecte plekken.',seatsNext:'Daar is het uitverkocht. Tik op de volgende keus.',
+ screen:'Scherm',seatsYours:'Jouw plek',seatsOthers:'Anderen',seatsGroup:'Samen',seatsMatch:n=>n+'% match',seatsBox:'Plekken',seatsCta:'Kies je plekken',seatsOpen:'Bekijk plekken',
+ sC:'midden',sL:'links van het midden',sLL:'helemaal links',sR:'rechts van het midden',sRR:'helemaal rechts',dFront:'voorste rijen',dMid:'middelste rijen',dBackish:'richting achteren',dBack:'achterste rijen',
+ aSeat:(r,s)=>`Rij ${r}, stoel ${s}`,aTaken:', bezet',aHall:'Bioscoopzaal',
  loadMoviesFail:'Films laden mislukt',showOnly:'Stemmen is nog niet ingesteld: alleen voorstellingen',loadVotesFail:'Stemmen laden mislukt'}};
 const t=(k,...a)=>{let v=TX[lang][k];if(v===undefined)v=TX.en[k];return typeof v==='function'?v(...a):v===undefined?k:v};
 const mon=i=>MONS[lang][i];
@@ -189,6 +201,7 @@ function ordered(){
  return [...top,...pop]}
 const isAll=()=>location.hash==='#all';
 const isRate=()=>location.hash==='#rate';
+const isSeats=()=>location.hash==='#seats';
 function renderLeaders(){
  $('leaders').innerHTML=ordered().filter(m=>m.top).map(m=>{
   if(m.upcoming){const T=tally(m.id);const n=T[m.id+'|in']?T[m.id+'|in'].can.length:0;
@@ -205,7 +218,7 @@ function renderTabs(){
   if(l<tabsEl.scrollLeft)tabsEl.scrollLeft=l-8;else if(r>tabsEl.scrollLeft+tabsEl.clientWidth)tabsEl.scrollLeft=r-tabsEl.clientWidth+8}
  updArrows()}
 function renderAll(){
- const all=isAll();$('poll-view').hidden=all||isRate();$('all-view').hidden=!all;
+ const all=isAll();$('poll-view').hidden=all||isRate()||isSeats();$('all-view').hidden=!all;
  if(!all)return;
  const q=norm($('find').value);
  const list=[...M].sort((a,b)=>a.title.localeCompare(b.title)).filter(m=>!q||norm(m.title).includes(q));
@@ -276,6 +289,7 @@ function renderSide(){
   const fav=ks.find(k=>v.p[k]===2);const note=m.upcoming?t('inWord'):[ks.length?plural(ks.length,'showing'):'',fav?'★ '+sLabel(SH[fav]):'',nx?'✗ '+nx:''].filter(Boolean).join(' · ');
   return `<div class="row"><span class="rn">${esc(nm(v))}</span><span class="rs">${esc(note)}</span></div>`}).join(''):`<p class="empty">${t('noOne')}</p>`}</div>`;
  html+=`<div class="box"><h3>${t('myVotes')}</h3><div class="btns"><button class="btn" id="clear">${t('clearHere')}</button><button class="btn" id="copy">${t('copyAll')}</button></div>${outText?`<pre>${esc(outText)}</pre>`:''}</div>`;
+ html+=`<div class="box"><h3>${t('seatsBox')}</h3>${mySeat?`<p class="sgw">${esc(cap(seatWords(mySeat.pts[0])))}</p>`:''}<div class="btns"><a class="btn" href="#seats">${t(mySeat?'seatsOpen':'seatsCta')}</a></div></div>`;
  el.innerHTML=html}
 /* ---------- Rate page: the films in poll.json's "rated" list (kept by the organiser's PC, so films
    stay after their showings end), plus any film that RATE_VOTERS person (or more) has voted on, plus
@@ -322,9 +336,9 @@ function rateCard(f){
 function renderRate(){
  const on=isRate();$('rate-view').hidden=!on;
  /* the Rate page has its own header: no poll intro, leader cards or request form */
- document.body.classList.toggle('rating',on);$('hero-poll').hidden=on;$('hero-rate').hidden=!on;
- for(const [id,act] of [['nav-poll',!on],['nav-rate',on]]){if(act)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current')}
- document.title=t(on?'titleRate':'titlePoll');
+ document.body.classList.toggle('rating',on);$('hero-poll').hidden=on||isSeats();$('hero-rate').hidden=!on;
+ for(const [id,act] of [['nav-poll',!on&&!isSeats()],['nav-rate',on]]){if(act)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current')}
+ document.title=t(on?'titleRate':isSeats()?'titleSeats':'titlePoll');
  if(!on)return;
  const ae=document.activeElement,keep=ae&&ae.id&&ae.closest&&ae.closest('#rate-list')?ae.id:null,sel=keep&&ae.tagName==='TEXTAREA'?[ae.selectionStart,ae.selectionEnd]:null;
  const all=rateList(),byId=new Map(all.map(f=>[f.id,f])),done=new Set(uid?ratings.filter(r=>r.uid===uid&&byId.has(r.movie)).map(r=>r.movie):[]);
@@ -365,8 +379,67 @@ function renderReqs(){
   const txt=s.state==='added'?(mv?t('rqAdded',mv.title):t('rqFoundNo')):s.state==='notfound'||s.state==='ended'?(typeof s.note==='string'?t('note',s.note):t('rqNotFound')):t(Date.now()-r.at<30*60*1000?'rqLooking':'rqWaiting');
   const mineR=r.user_id===uid;
   return `<div class="rq"><b>${esc(r.title)}</b><span class="st ${s.state==='added'&&mv?'ok':''}">${t('special')} · ${esc(txt)}</span>${mineR?`<button class="x" data-rm="${esc(String(r.id))}" aria-label="${esc(t('aRmReq',r.title))}">${t('remove')}</button>`:''}</div>`}).join('')}
+/* ---------- Seat game (#seats): five quick rounds in a model hall, played once per person. A tap takes
+   two seats next to each other; the seats around them then sell out, so the next tap shows the next-best
+   spot. The result is saved with the person's votes as picks._seat = {pts:[[row,col],…]}: best pick first,
+   each 0–1 from the front row to the back row and from left to right (the middle of the pair). The
+   booking step can match those points against any real hall. ---------- */
+const HALL={rows:8,cols:12},ROUNDS=5;
+let mySeat=null,game=null;
+const r2=n=>Math.round(n*100)/100;
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const seatOf=p=>{const s=p&&typeof p==='object'&&!Array.isArray(p)?p._seat:null;if(!s||!Array.isArray(s.pts))return null;
+ const pts=s.pts.slice(0,ROUNDS).filter(x=>Array.isArray(x)&&x.length===2&&x.every(n=>typeof n==='number'&&n>=0&&n<=1)).map(x=>[r2(x[0]),r2(x[1])]);
+ return pts.length?{pts}:null};
+const seatFree=(i,j)=>j>=0&&j<HALL.cols&&!game.taken.has(i*HALL.cols+j)&&!game.mine.has(i*HALL.cols+j);
+/* the tapped seat plus the free seat next to it (the one nearer the middle first) */
+function seatPair(i,j){if(!seatFree(i,j))return null;const mid=(HALL.cols-1)/2,a=j<mid?j+1:j-1,b=j<mid?j-1:j+1;
+ const o=seatFree(i,a)?a:seatFree(i,b)?b:null;return o==null?null:[Math.min(j,o),Math.max(j,o)]}
+const anyPair=()=>{for(let i=0;i<HALL.rows;i++)for(let j=0;j<HALL.cols-1;j++)if(seatFree(i,j)&&seatFree(i,j+1))return true;return false};
+function startGame(){
+ if(!sb){setStatus('sNoSetup');return}
+ if(!myName){askName();return}
+ game={pts:[],taken:new Set(),mine:new Map(),busy:false};renderSeats()}
+function pickSeat(i,j){
+ if(!game||game.busy)return;const p=seatPair(i,j);if(!p)return;
+ const n=game.pts.length+1;game.mine.set(i*HALL.cols+p[0],n);game.mine.set(i*HALL.cols+p[1],n);
+ game.pts.push([r2(i/(HALL.rows-1)),r2((p[0]+.5)/(HALL.cols-1))]);game.busy=true;renderSeats();
+ setTimeout(()=>{if(!game)return;
+  /* sold out around the pick: one row either way and two seats either side, plus a few strangers elsewhere */
+  for(let a=i-1;a<=i+1;a++)for(let b=p[0]-2;b<=p[1]+2;b++)if(a>=0&&a<HALL.rows&&seatFree(a,b))game.taken.add(a*HALL.cols+b);
+  for(let k=0;k<3;k++){const a=Math.floor(Math.random()*HALL.rows),b=Math.floor(Math.random()*HALL.cols);if(seatFree(a,b))game.taken.add(a*HALL.cols+b)}
+  game.busy=false;
+  if(game.pts.length>=ROUNDS||!anyPair()){mySeat={pts:game.pts};game=null;queueSave()}
+  renderSeats();renderSide()},550)}
+function seatWords(pt){const [r,c]=pt;
+ return t(Math.abs(c-.5)<=.1?'sC':c<.5?(c<.22?'sLL':'sL'):(c>.78?'sRR':'sR'))+', '+t(r<.3?'dFront':r<.55?'dMid':r<.8?'dBackish':'dBack')}
+/* how alike two people's picks are, 0–100: the distance between their picks round by round, the first rounds counting most */
+function seatMatch(a,b){const n=Math.min(a.pts.length,b.pts.length);let d=0,w=0;
+ for(let k=0;k<n;k++){const x=1/(k+1);d+=x*Math.hypot(a.pts[k][0]-b.pts[k][0],a.pts[k][1]-b.pts[k][1]);w+=x}
+ return Math.round(100*Math.max(0,1-d/w/.7))}
+/* marks: seat number -> round it was picked in; live = the game is on and free seats can be tapped */
+function hallHTML(marks,live){
+ let h=`<div class="hall"${live?` role="group" aria-label="${t('aHall')}"`:' aria-hidden="true"'}><div class="scr"><span>${t('screen')}</span></div><div class="seats" style="--cols:${HALL.cols}">`;
+ for(let i=0;i<HALL.rows;i++)for(let j=0;j<HALL.cols;j++){const k=i*HALL.cols+j,n=marks.get(k),tk=live&&game.taken.has(k),lab=t('aSeat',i+1,j+1);
+  h+=live&&!n&&!tk?`<button type="button" class="st" data-seat="${i},${j}" aria-label="${lab}"></button>`
+   :`<span class="st${n?' me':tk?' sd':''}${live&&game.busy&&n===game.pts.length?' new':''}"${live?` role="img" aria-label="${lab}${t('aTaken')}"`:''}>${n||''}</span>`}
+ return h+'</div></div>'}
+const seatMarks=s=>{const m=new Map();s.pts.forEach((p,n)=>{const i=Math.round(p[0]*(HALL.rows-1)),j=Math.round(p[1]*(HALL.cols-1)-.5);
+ for(const k of [i*HALL.cols+j,i*HALL.cols+j+1])if(!m.has(k))m.set(k,n+1)});return m};
+function renderSeats(){
+ const on=isSeats();$('seats-view').hidden=!on;document.body.classList.toggle('seating',on);$('hero-seats').hidden=!on;
+ if(!on)return;
+ const el=$('seats-body'),back=`<button class="lnk" type="button" data-back>${t('back')}</button>`;
+ if(game){el.innerHTML=`<div class="sgh"><b>${t('seatsRound',Math.min(game.pts.length+(game.busy?0:1),ROUNDS),ROUNDS)}</b><span>${t(game.pts.length?'seatsNext':'seatsFirst')}</span></div>`+hallHTML(game.mine,true);return}
+ if(!mySeat){el.innerHTML=`<p class="sgi">${t('seatsIntro')}</p><div class="btns sgb"><button class="btn pri" type="button" id="seat-start">${t('seatsStart')}</button>${back}</div>`+hallHTML(new Map(),false);return}
+ /* played: your spot, how the others compare, and the spot in the middle of everyone's first pick */
+ const others=votes.filter(v=>v.id!==uid&&v.seat),all=[mySeat,...others.map(v=>v.seat)];
+ const avg=[0,1].map(x=>all.reduce((a,s)=>a+s.pts[0][x],0)/all.length);
+ el.innerHTML=`<div class="sgr">${hallHTML(seatMarks(mySeat),false)}<div class="box"><h3>${t('seatsYours')}</h3><p class="sgw">${esc(cap(seatWords(mySeat.pts[0])))}</p>`
+  +(others.length?`<h3>${t('seatsOthers')}</h3>${others.map(v=>`<div class="row"><span class="rn">${esc(v.name||t('someone'))}</span><span class="rv">${t('seatsMatch',seatMatch(mySeat,v.seat))}</span><span class="rs">${esc(cap(seatWords(v.seat.pts[0])))}</span></div>`).join('')}<h3>${t('seatsGroup')}</h3><p class="sgw">${esc(cap(seatWords(avg)))}</p>`:'')
+  +`<div class="btns"><button class="btn" type="button" id="seat-start">${t('seatsAgain')}</button>${back}</div></div></div>`}
 function render(){renderMe();renderAllButMe()}
-function renderAllButMe(){renderAll();renderRate();renderLeaders();renderTabs();renderPanel();renderSide();renderReqs()}
+function renderAllButMe(){renderAll();renderRate();renderSeats();renderLeaders();renderTabs();renderPanel();renderSide();renderReqs()}
 
 /* ---------- identity: anonymous Supabase user + typed name ---------- */
 async function ensureUser(){
@@ -393,6 +466,7 @@ function queueSave(){dirty=true;setStatus('saving');clearTimeout(timer);timer=se
 async function flush(){
  if(saving)return;saving=true;dirty=false;
  const picks={};for(const [k,v] of Object.entries(mine))if(VALID.has(k))picks[k]=v;
+ if(mySeat)picks._seat=mySeat;  // the seat game's result travels with the votes
  try{await ensureUser();
   const {error}=await sb.from('votes').upsert({id:uid,name:myName,picks});
   if(error)throw error;setStatus('saved')}
@@ -413,9 +487,9 @@ function copyPicks(){
 async function loadVotes(){
  const {data,error}=await sb.from('votes').select('id,name,picks').limit(1000);
  if(error)throw error;
- votes=(data||[]).map(r=>({id:r.id,name:typeof r.name==='string'?r.name.slice(0,40):'',p:clean(r.picks)}));
+ votes=(data||[]).map(r=>({id:r.id,name:typeof r.name==='string'?r.name.slice(0,40):'',p:clean(r.picks),seat:seatOf(r.picks)}));
  const own=uid&&votes.find(v=>v.id===uid);
- if(own&&!dirty&&!saving){mine={...own.p};if(own.name&&!myName){myName=own.name;renderMe()}}}
+ if(own&&!dirty&&!saving){mine={...own.p};mySeat=own.seat;if(own.name&&!myName){myName=own.name;renderMe()}}}
 async function loadRatings(){
  const {data,error}=await sb.from('ratings').select('user_id,movie,title,name,stars,note,updated_at').limit(5000);
  if(error)throw error;
@@ -504,8 +578,10 @@ function setLang(l){
  if(typed!=null&&$('nm'))$('nm').value=typed}
 
 document.addEventListener('click',async e=>{
- const t=e.target.closest('[data-k],[data-tab],[data-f],[data-day],[data-mode],[data-lang],[data-rm],[data-rate],[data-savenote],[data-unrate],[data-show],[data-back],#clear,#copy,#nm-edit');if(!t)return;
+ const t=e.target.closest('[data-k],[data-tab],[data-f],[data-day],[data-mode],[data-lang],[data-seat],#seat-start,[data-rm],[data-rate],[data-savenote],[data-unrate],[data-show],[data-back],#clear,#copy,#nm-edit');if(!t)return;
  if(t.dataset.lang){setLang(t.dataset.lang);return}
+ if(t.id==='seat-start'){startGame();return}
+ if(t.dataset.seat){const [i,j]=t.dataset.seat.split(',').map(Number);pickSeat(i,j);return}
  if(t.dataset.mode){cantM=t.dataset.mode==='cant'?cur:null;renderPanel();const b=$('panel').querySelector('[data-mode="'+t.dataset.mode+'"]');if(b)b.focus({preventScroll:true});return}
  if(t.dataset.rate){saveRating(t.dataset.rate,+t.dataset.s);return}
  if(t.dataset.savenote){saveRating(t.dataset.savenote,null);return}
@@ -535,7 +611,7 @@ document.addEventListener('error',e=>{const i=e.target;if(!i.classList||!i.class
 document.addEventListener('input',e=>{const id=e.target.dataset&&e.target.dataset.note;if(id){drafts[id]=e.target.value;if(rateMsg[id]){rateMsg[id]='';const m=e.target.parentNode.querySelector('.rmsg');if(m)m.textContent=''}}});
 window.addEventListener('hashchange',()=>{const h=hashId();if(h&&h!==cur)cur=h;rateOrder=null;renderAllButMe();
  if(isAll()){window.scrollTo({top:$('all-view').getBoundingClientRect().top+scrollY-12});$('find').focus({preventScroll:true})}
- if(isRate())window.scrollTo({top:0});
+ if(isRate()||isSeats())window.scrollTo({top:0});
  if(isIdle())setStatus(idleStatus());
  const ni=$('nm');if(!ni||(document.activeElement!==ni&&ni.value===myName))renderMe()});
 
