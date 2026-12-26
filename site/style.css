@@ -336,10 +336,10 @@ a.btn{text-decoration:none}
 .scr{height:26px;margin:0 6% var(--s24);border-top:4px solid var(--ink);border-radius:50%/100% 100% 0 0;text-align:center}
 .scr span{display:inline-block;margin-top:var(--s8);font-size:var(--fs-1);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
 .seats{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:clamp(3px,1.2vw,7px)}
-.st{display:grid;place-items:center;aspect-ratio:1;min-width:0;padding:0;border:1.5px solid var(--edge);border-radius:32% 32% 20% 20%;background:var(--raise);color:var(--on-red);font:700 var(--fs-1)/1 var(--ff-t)}
-button.st{cursor:pointer}
-.st.sd{border-color:transparent;background:var(--mut);opacity:.32}
-.st.me{border-color:var(--red);background:var(--red)}
+.seat{display:grid;place-items:center;aspect-ratio:1;min-width:0;padding:0;border:1.5px solid var(--edge);border-radius:32% 32% 20% 20%;background:var(--raise);color:var(--on-red);font:700 var(--fs-1)/1 var(--ff-t)}
+button.seat{cursor:pointer}
+.seat.sd{border-color:transparent;background:var(--mut);opacity:.32}
+.seat.me{border-color:var(--red);background:var(--red)}
 @media(max-width:760px){.sgr{grid-template-columns:minmax(0,1fr)}}
 
 /* ========== 11. States: hover (pointer devices only), pressed, motion ========== */
@@ -357,7 +357,7 @@ button.st{cursor:pointer}
   .tk.can:hover{border-color:var(--red2);background:var(--tint);box-shadow:inset 0 0 0 1px var(--red2),var(--e2)}
   .tk.fav:hover{border-color:var(--red);background:var(--red)}
   .tk.no:hover{border-color:var(--mut);background:var(--soft);box-shadow:none}
-  button.st:hover{border-color:var(--red2);background:var(--tint)}
+  button.seat:hover{border-color:var(--red2);background:var(--tint)}
   .seg button:hover{color:var(--ink)}
   .lang button:not([aria-pressed=true]):hover{color:var(--hero-ink)}
   .allbtn:hover,.btn.pri:hover,.btn.on:hover{border-color:var(--red);box-shadow:0 6px 16px -6px var(--red)}
@@ -376,8 +376,8 @@ button.st{cursor:pointer}
   .tabs{scroll-behavior:smooth}
   .tk,.btn,.chip,.dc,.tab,.tab::before,.ld,.mc,.arr,.allbtn,.lnk,.x,.sb,.rz,.rz::before,.nav a::after,input,textarea,a{transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease,transform .12s ease,opacity .16s ease}
   .bar{transition:width .35s ease}
-  button.st,.st.sd{transition:background-color .2s ease,border-color .2s ease,opacity .3s ease}
-  .st.new{animation:seatpop .3s ease}
+  button.seat,.seat.sd{transition:background-color .2s ease,border-color .2s ease,opacity .3s ease}
+  .seat.new{animation:seatpop .3s ease}
   @keyframes seatpop{from{transform:scale(.55)}60%{transform:scale(1.12)}to{transform:scale(1)}}
   .tk:active,.btn:active,.chip:active,.ld:active,.mc:active,.allbtn:active,.arr:active:not(:disabled){transform:scale(.98)}
 }

@@ -54,7 +54,7 @@ const TX={en:{
  seatsH1:'Pick your seats',titleSeats:'Pick your seats · Movie Night Poll',
  seatsIntro:'Five quick rounds. Tap where the two of you would sit. Those seats then sell out and you tap the next best.',
  seatsStart:'Start',seatsAgain:'Play again',seatsRound:(n,m)=>`Round ${n} of ${m}`,seatsFirst:'Empty hall. Tap your perfect seats.',seatsNext:'Sold out around there. Tap the next best.',
- screen:'Screen',seatsYours:'Your spot',seatsOthers:'Others',seatsGroup:'Together',seatsMatch:n=>n+'% match',seatsBox:'Seats',seatsCta:'Pick your seats',seatsOpen:'See seats',
+ screen:'Screen',seatsYours:'Your spot',seatsOthers:'Others',seatsGroup:'Together',seatsMatch:n=>n+'% match',
  sC:'centre',sL:'left of centre',sLL:'far left',sR:'right of centre',sRR:'far right',dFront:'front rows',dMid:'middle rows',dBackish:'near the back',dBack:'back rows',
  aSeat:(r,s)=>`Row ${r}, seat ${s}`,aTaken:', taken',aHall:'Cinema hall',
  loadMoviesFail:'Couldn’t load the movies',showOnly:'Voting isn’t set up yet: showings only',loadVotesFail:'Couldn’t load the votes'},
@@ -100,7 +100,7 @@ nl:{
  seatsH1:'Kies je plekken',titleSeats:'Kies je plekken · Filmavond-poll',
  seatsIntro:'Vijf snelle rondes. Tik waar jullie met z’n tweeën zouden zitten. Die plekken raken dan uitverkocht en je tikt de volgende keus aan.',
  seatsStart:'Start',seatsAgain:'Opnieuw spelen',seatsRound:(n,m)=>`Ronde ${n} van ${m}`,seatsFirst:'Lege zaal. Tik op jullie perfecte plekken.',seatsNext:'Daar is het uitverkocht. Tik op de volgende keus.',
- screen:'Scherm',seatsYours:'Jouw plek',seatsOthers:'Anderen',seatsGroup:'Samen',seatsMatch:n=>n+'% match',seatsBox:'Plekken',seatsCta:'Kies je plekken',seatsOpen:'Bekijk plekken',
+ screen:'Scherm',seatsYours:'Jouw plek',seatsOthers:'Anderen',seatsGroup:'Samen',seatsMatch:n=>n+'% match',
  sC:'midden',sL:'links van het midden',sLL:'helemaal links',sR:'rechts van het midden',sRR:'helemaal rechts',dFront:'voorste rijen',dMid:'middelste rijen',dBackish:'richting achteren',dBack:'achterste rijen',
  aSeat:(r,s)=>`Rij ${r}, stoel ${s}`,aTaken:', bezet',aHall:'Bioscoopzaal',
  loadMoviesFail:'Films laden mislukt',showOnly:'Stemmen is nog niet ingesteld: alleen voorstellingen',loadVotesFail:'Stemmen laden mislukt'}};
@@ -289,7 +289,6 @@ function renderSide(){
   const fav=ks.find(k=>v.p[k]===2);const note=m.upcoming?t('inWord'):[ks.length?plural(ks.length,'showing'):'',fav?'★ '+sLabel(SH[fav]):'',nx?'✗ '+nx:''].filter(Boolean).join(' · ');
   return `<div class="row"><span class="rn">${esc(nm(v))}</span><span class="rs">${esc(note)}</span></div>`}).join(''):`<p class="empty">${t('noOne')}</p>`}</div>`;
  html+=`<div class="box"><h3>${t('myVotes')}</h3><div class="btns"><button class="btn" id="clear">${t('clearHere')}</button><button class="btn" id="copy">${t('copyAll')}</button></div>${outText?`<pre>${esc(outText)}</pre>`:''}</div>`;
- html+=`<div class="box"><h3>${t('seatsBox')}</h3>${mySeat?`<p class="sgw">${esc(cap(seatWords(mySeat.pts[0])))}</p>`:''}<div class="btns"><a class="btn" href="#seats">${t(mySeat?'seatsOpen':'seatsCta')}</a></div></div>`;
  el.innerHTML=html}
 /* ---------- Rate page: the films in poll.json's "rated" list (kept by the organiser's PC, so films
    stay after their showings end), plus any film that RATE_VOTERS person (or more) has voted on, plus
@@ -421,8 +420,8 @@ function seatMatch(a,b){const n=Math.min(a.pts.length,b.pts.length);let d=0,w=0;
 function hallHTML(marks,live){
  let h=`<div class="hall"${live?` role="group" aria-label="${t('aHall')}"`:' aria-hidden="true"'}><div class="scr"><span>${t('screen')}</span></div><div class="seats" style="--cols:${HALL.cols}">`;
  for(let i=0;i<HALL.rows;i++)for(let j=0;j<HALL.cols;j++){const k=i*HALL.cols+j,n=marks.get(k),tk=live&&game.taken.has(k),lab=t('aSeat',i+1,j+1);
-  h+=live&&!n&&!tk?`<button type="button" class="st" data-seat="${i},${j}" aria-label="${lab}"></button>`
-   :`<span class="st${n?' me':tk?' sd':''}${live&&game.busy&&n===game.pts.length?' new':''}"${live?` role="img" aria-label="${lab}${t('aTaken')}"`:''}>${n||''}</span>`}
+  h+=live&&!n&&!tk?`<button type="button" class="seat" data-seat="${i},${j}" aria-label="${lab}"></button>`
+   :`<span class="seat${n?' me':tk?' sd':''}${live&&game.busy&&n===game.pts.length?' new':''}"${live?` role="img" aria-label="${lab}${t('aTaken')}"`:''}>${n||''}</span>`}
  return h+'</div></div>'}
 const seatMarks=s=>{const m=new Map();s.pts.forEach((p,n)=>{const i=Math.round(p[0]*(HALL.rows-1)),j=Math.round(p[1]*(HALL.cols-1)-.5);
  for(const k of [i*HALL.cols+j,i*HALL.cols+j+1])if(!m.has(k))m.set(k,n+1)});return m};
