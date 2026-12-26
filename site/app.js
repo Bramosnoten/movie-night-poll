@@ -278,9 +278,9 @@ function renderSide(){
  html+=`<div class="box"><h3>${t('myVotes')}</h3><div class="btns"><button class="btn" id="clear">${t('clearHere')}</button><button class="btn" id="copy">${t('copyAll')}</button></div>${outText?`<pre>${esc(outText)}</pre>`:''}</div>`;
  el.innerHTML=html}
 /* ---------- Rate page: the films in poll.json's "rated" list (kept by the organiser's PC, so films
-   stay after their showings end), plus any film RATE_VOTERS different people have voted on, plus
+   stay after their showings end), plus any film that RATE_VOTERS person (or more) has voted on, plus
    anything already rated ---------- */
-const RATE_VOTERS=2;  // same number as MIN_VOTERS in scripts/update.py
+const RATE_VOTERS=1;  // same number as MIN_VOTERS in scripts/update.py
 function rateList(){
  const L=new Map();
  for(const r of RATED)L.set(r.id,{...r});

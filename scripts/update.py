@@ -94,7 +94,7 @@ def fetch_requests():
 SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,119}")
 
 
-MIN_VOTERS = 2  # a film gets on the Rate page once this many different people voted on it (same number in site/app.js)
+MIN_VOTERS = 1  # a film gets on the Rate page once this many different people voted on it (same number in site/app.js)
 
 
 def update_rated(old_rated, extra, drop, movies, today):
