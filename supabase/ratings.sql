@@ -8,11 +8,20 @@ create table if not exists public.ratings (
   movie      text        not null check (char_length(movie) between 1 and 120),
   title      text        not null check (char_length(title) between 1 and 120),
   name       text        not null check (char_length(name) between 1 and 40),
-  stars      smallint    not null check (stars between 0 and 5),
+  stars      numeric(2,1) not null check (stars between 0 and 5 and stars * 2 = trunc(stars * 2)),  -- half stars count
   note       text        check (note is null or char_length(note) <= 300),
   updated_at timestamptz not null default now(),
   primary key (user_id, movie)
 );
+
+-- Tables made before 2 January 2027 only took whole stars; this lets them take half stars and keeps every rating.
+do $$ begin
+  if (select data_type from information_schema.columns where table_schema = 'public' and table_name = 'ratings' and column_name = 'stars') = 'smallint' then
+    alter table public.ratings drop constraint if exists ratings_stars_check;
+    alter table public.ratings alter column stars type numeric(2,1);
+    alter table public.ratings add constraint ratings_stars_check check (stars between 0 and 5 and stars * 2 = trunc(stars * 2));
+  end if;
+end $$;
 
 alter table public.ratings enable row level security;
 grant select on public.ratings to anon, authenticated;

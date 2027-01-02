@@ -302,7 +302,8 @@ function rateList(){
  for(const [id,c] of Object.entries(n)){if(c<RATE_VOTERS||L.has(id))continue;const m=M.find(x=>x.id===id);if(m)L.set(id,{id,title:m.title,url:m.url,poster:m.poster,imdb:m.imdb})}
  for(const r of ratings)if(!L.has(r.movie)&&r.title){const m=M.find(x=>x.id===r.movie);L.set(r.movie,{id:r.movie,title:r.title,url:m?m.url:'',poster:m?m.poster:'',imdb:m?m.imdb:''})}
  return [...L.values()].sort((a,b)=>a.title.localeCompare(b.title))}
-const starTxt=n=>'★'.repeat(n)+'☆'.repeat(5-n);
+const starNum=n=>t('dec',String(n)),starLbl=n=>starNum(n)+' '+NOUN[lang].star[n===1?0:1];  // "3.5 stars", "3,5 sterren"
+const starTxt=n=>'★'.repeat(Math.floor(n))+(n%1?'<span class="hf">☆</span>':'')+'☆'.repeat(5-Math.ceil(n));
 const myRating=id=>uid?ratings.find(r=>r.uid===uid&&r.movie===id):null;
 /* Rate page controls: which movies to show (rateShow) and in what order (rateSort, remembered per browser).
    The order is worked out when the page opens or a control changes and is then kept (rateOrder), so a card
@@ -323,14 +324,14 @@ function rateCard(f){
  const avg=rs.length?rs.reduce((t,r)=>t+r.stars,0)/rs.length:0,my=me?me.stars:null;
  const note=drafts[f.id]!=null?drafts[f.id]:(me?me.note:''),id=esc(f.id);
  const pic=posterTag(f);
- const stars=`<button class="rz" type="button" data-rate="${id}" data-s="0" aria-pressed="${my===0}" aria-label="${plural(0,'star')}">0</button><span class="sbs">${[1,2,3,4,5].map(i=>`<button class="sb${my!=null&&i<=my?' on':''}" type="button" data-rate="${id}" data-s="${i}" aria-pressed="${my===i}" aria-label="${plural(i,'star')}">★</button>`).join('')}</span><span class="lbl">${my==null?'':my+' / 5'}</span>`;
+ const stars=`<button class="rz" type="button" data-rate="${id}" data-s="0" aria-pressed="${my===0}" aria-label="${starLbl(0)}">0</button><span class="sbs">${[1,2,3,4,5].map(i=>`<span class="sb${my==null||my<i-.5?'':my<i?' half':' on'}">${[i-.5,i].map(s=>`<button type="button" data-rate="${id}" data-s="${s}" aria-pressed="${my===s}" aria-label="${starLbl(s)}"></button>`).join('')}</span>`).join('')}</span><span class="lbl">${my==null?'':starNum(my)+' / 5'}</span>`;
  return `<article class="rc" aria-label="${esc(f.title)}">${pic}<div>
   <h3>${f.url?`<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.title)}</a>`:esc(f.title)}</h3>
   <div class="avg">${rs.length?`<b>★ ${t('dec',avg.toFixed(1))}</b> ${t('avgFrom',rs.length)}`:t('noRatings')}${f.imdb?' · '+imdbLink(f.imdb):''}</div>
   <div class="rme"><div class="stars" role="group" aria-label="${esc(t('aYourRating',f.title))}">${stars}</div>
    <textarea id="rn-${id}" data-note="${id}" maxlength="300" rows="2" aria-label="${esc(t('aYourReview',f.title))}" placeholder="${esc(t('reviewPh'))}">${esc(note)}</textarea>
    <div class="rbtns"><button class="btn" type="button" data-savenote="${id}">${t('saveReview')}</button>${me?`<button class="lnk" type="button" data-unrate="${id}">${t('removeRating')}</button>`:''}<span class="rmsg" role="status">${esc(rateMsg[f.id]?t(rateMsg[f.id]):'')}</span></div></div></div>
-  ${rs.length?`<div class="revs">${rs.map(r=>`<div class="rvw"><div class="who"><span>${esc(r.name||t('someone'))}${r===me?t('youP'):''}</span><span class="gold" aria-label="${plural(r.stars,'star')}">${starTxt(r.stars)}</span></div>${r.note?`<p>“${esc(r.note)}”</p>`:''}</div>`).join('')}</div>`:''}
+  ${rs.length?`<div class="revs">${rs.map(r=>`<div class="rvw"><div class="who"><span>${esc(r.name||t('someone'))}${r===me?t('youP'):''}</span><span class="gold" role="img" aria-label="${starLbl(r.stars)}">${starTxt(r.stars)}</span></div>${r.note?`<p>“${esc(r.note)}”</p>`:''}</div>`).join('')}</div>`:''}
  </article>`}
 function renderRate(){
  const on=isRate();$('rate-view').hidden=!on;
@@ -492,7 +493,7 @@ async function loadVotes(){
 async function loadRatings(){
  const {data,error}=await sb.from('ratings').select('user_id,movie,title,name,stars,note,updated_at').limit(5000);
  if(error)throw error;
- ratings=(data||[]).filter(r=>typeof r.movie==='string'&&Number.isInteger(r.stars)&&r.stars>=0&&r.stars<=5).map(r=>({uid:r.user_id,movie:r.movie,title:String(r.title||'').slice(0,120),name:String(r.name||'').slice(0,40),stars:r.stars,note:typeof r.note==='string'?r.note.slice(0,300):'',at:Date.parse(r.updated_at)||0}))}
+ ratings=(data||[]).filter(r=>typeof r.movie==='string'&&Number.isInteger(r.stars*2)&&r.stars>=0&&r.stars<=5).map(r=>({uid:r.user_id,movie:r.movie,title:String(r.title||'').slice(0,120),name:String(r.name||'').slice(0,40),stars:r.stars,note:typeof r.note==='string'?r.note.slice(0,300):'',at:Date.parse(r.updated_at)||0}))}
 async function loadReqs(){
  const {data,error}=await sb.from('requests').select('id,user_id,title,url,created_at').order('created_at',{ascending:false}).limit(100);
  if(error)throw error;

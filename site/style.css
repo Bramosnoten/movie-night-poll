@@ -279,15 +279,22 @@ select{appearance:none;-webkit-appearance:none;min-height:var(--ctl);padding:0 c
 .avg b::first-letter{color:var(--gold)}
 .rme{display:grid;gap:var(--s8)}
 .stars{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2)}
-.sbs{display:inline-flex}
-/* Stars: empty = outline in --star-off, filled = solid --gold, so the two differ in shape as well as colour */
-.sb{width:36px;height:var(--ctl);padding:0;border:0;border-radius:var(--r1);background:none;color:var(--star-off);-webkit-text-stroke:1.5px;-webkit-text-fill-color:transparent;font-size:var(--fs-6);line-height:1;cursor:pointer}
-.sb.on{color:var(--gold);-webkit-text-fill-color:currentcolor}
+.sbs{display:flex;flex:1 1 170px;max-width:200px}
+/* Stars: empty = outline in --star-off, filled = solid --gold, so the two differ in shape as well as colour.
+   Each star holds two buttons: its left half gives a half star, its right half the whole one. The gold star lies
+   over the outline and is cut off at --fill. */
+.sb{--fill:0%;position:relative;display:grid;flex:1;grid-template-columns:1fr 1fr;height:var(--ctl);font-size:var(--fs-6);line-height:1}
+.sb::before,.sb::after{content:"★";position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;-webkit-text-stroke:1.5px}
+.sb::before{color:var(--star-off);-webkit-text-fill-color:transparent}
+.sb::after{color:var(--gold);clip-path:inset(0 calc(100% - var(--fill)) 0 0)}
+.sb.half{--fill:50%}
+.sb.on{--fill:100%}
+.sb button{padding:0;border:0;border-radius:var(--r1);background:none;cursor:pointer}
 .rz{position:relative;isolation:isolate;width:var(--ctl);height:var(--ctl);margin-right:var(--s4);padding:0;border:0;border-radius:50%;background:none;color:var(--mut);font:600 var(--fs-2)/1 var(--ff-t);cursor:pointer}
 .rz::before{content:"";position:absolute;inset:var(--s6);z-index:-1;border:1px solid var(--line);border-radius:50%;background:var(--card)}
 .rz[aria-pressed=true]{color:var(--bg)}
 .rz[aria-pressed=true]::before{border-color:var(--ink);background:var(--ink)}
-.sb:focus-visible,.rz:focus-visible{outline-offset:-3px}
+.sb button:focus-visible,.rz:focus-visible{outline-offset:-3px}
 .stars .lbl{margin-left:var(--s8);font-size:var(--fs-2);color:var(--mut)}
 .stars .lbl:empty{display:none}
 .rc textarea{min-height:64px;resize:vertical;background:var(--bg)}
@@ -298,6 +305,8 @@ select{appearance:none;-webkit-appearance:none;min-height:var(--ctl);padding:0 c
 .rvw:last-child{padding-bottom:0}
 .rvw .who{display:flex;justify-content:space-between;gap:var(--s12);font-weight:600}
 .rvw .gold{color:var(--gold);letter-spacing:1px;white-space:nowrap}
+.hf{position:relative}
+.hf::before{content:"★";position:absolute;left:0;top:0;clip-path:inset(0 calc(50% + .5px) 0 0);line-height:inherit}
 .rvw p{margin:var(--s2) 0 0;font-size:var(--fs-2);color:var(--mut);overflow-wrap:anywhere}
 
 /* ========== 10. Request band and footer ========== */
@@ -367,8 +376,9 @@ button.seat{cursor:pointer}
   .x:hover{color:var(--ink);text-decoration:underline}
   input:hover,textarea:hover,select:hover{border-color:var(--mut)}
   .me input:hover{border-color:var(--hero-mut)}
-  .sbs:hover .sb{color:var(--gold);-webkit-text-fill-color:currentcolor}
-  .sbs .sb:hover~.sb{color:var(--star-off);-webkit-text-fill-color:transparent}
+  .sbs:hover .sb{--fill:100%}
+  .sbs .sb:hover~.sb{--fill:0%}
+  .sbs .sb:has(button:first-child:hover){--fill:50%}
 }
 .tk:active,.btn:active,.chip:active,.dc:active,.ld:active,.mc:active,.allbtn:active,.arr:active:not(:disabled){filter:brightness(.96)}
 .nav a:active{background:var(--hero-card)}
@@ -423,5 +433,4 @@ button.seat{cursor:pointer}
   .rbar .chip{padding:0 var(--s12)}
   .rc{grid-template-columns:64px minmax(0,1fr);gap:var(--s4) var(--s12)}
   .rc .ph{width:64px}
-  .sb{width:34px}
 }
